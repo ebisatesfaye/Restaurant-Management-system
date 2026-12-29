@@ -1,4 +1,4 @@
-# Restaurant Management System — Group 3
+# Restaurant Management System
 
 A complete, layered Web Services application for managing restaurants, menus, table reservations, ratings/reviews, and visitor statistics. Built with **plain Java** (`com.sun.net.httpserver.HttpServer`), **JDBC + MySQL**, **Gson**, and **plain HTML/CSS/Vanilla JavaScript** with zero backend or frontend frameworks.
 

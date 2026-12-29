@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>Restaurant Management System</name>
-    <description>Plain Java REST Web Services for Restaurant Management (Group 3)</description>
+    <description>Plain Java REST Web Services for Restaurant Management</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

@@ -89,7 +89,7 @@ public class Main {
             SchemaMigrator.ensureUserProfileColumns();
         }
         System.out.println("====================================================");
-        System.out.println(" Restaurant Management System REST API (Group 3)");
+        System.out.println(" Restaurant Management System REST API");
         System.out.println(" Listening on: http://localhost:" + port);
         System.out.println(" MySQL Status: " + (dbOk ? "CONNECTED" : "DISCONNECTED (check config/MySQL)"));
         System.out.println("====================================================");
@@ -111,7 +111,6 @@ public class Main {
                 }
                 Map<String, Object> info = new LinkedHashMap<>();
                 info.put("service", "Restaurant Management System REST API");
-                info.put("group", "Group 3");
                 info.put("status", "UP");
                 info.put("databaseConnected", DatabaseConfig.testConnection());
                 info.put("endpoints", List.of(

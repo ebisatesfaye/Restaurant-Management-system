@@ -1,4 +1,4 @@
-# REST API Documentation — Restaurant Management System (Group 3)
+# REST API Documentation — Restaurant Management System
 
 **Base URL:** `http://localhost:8080`  
 **Content-Type:** `application/json; charset=UTF-8`  
@@ -49,7 +49,6 @@ List endpoints (`GET /api/users`, `GET /api/restaurants`, `GET /api/reservations
 ```json
 {
   "service": "Restaurant Management System REST API",
-  "group": "Group 3",
   "status": "UP",
   "databaseConnected": true,
   "endpoints": [

@@ -112,7 +112,6 @@ function renderHeader(activePage) {
 
     if (user) {
         navItems.push({ key: "dashboard", href: "dashboard.html", label: "Dashboard" });
-        navItems.push({ key: "profile", href: "profile.html", label: "Profile" });
     }
 
     const linksHtml = navItems
@@ -121,22 +120,22 @@ function renderHeader(activePage) {
 
     const authHtml = user
         ? `<div class="nav-user">
-                <span>${escapeHtml(user.fullName)} <span class="badge badge-role">${escapeHtml(user.role)}</span></span>
+                <a href="profile.html" class="nav-user-link ${activePage === "profile" ? "active" : ""}">
+                    <span>${escapeHtml(user.fullName)}</span>
+                    <span class="badge badge-role">${escapeHtml(user.role)}</span>
+                </a>
                 <button type="button" id="logout-btn" class="btn btn-outline-light btn-sm">Logout</button>
            </div>`
         : `<a href="login.html" class="${activePage === "login" ? "active" : ""}">Login</a>
-           <a href="register.html" class="${activePage === "register" ? "active" : ""}">Register</a>`;
+           <a href="register.html" class="nav-cta ${activePage === "register" ? "active" : ""}">Register</a>`;
 
     header.innerHTML = `
         <div class="nav-container">
-            <a href="index.html" class="brand">
-                <span>RestaurantHub</span>
-                <span class="brand-tag">Group 3 REST</span>
-            </a>
-            <button type="button" id="nav-toggle-btn" class="nav-toggle">Menu</button>
+            <a href="index.html" class="brand">RestaurantHub</a>
+            <button type="button" id="nav-toggle-btn" class="nav-toggle" aria-label="Toggle navigation">Menu</button>
             <nav id="main-nav" class="nav-links">
-                ${linksHtml}
-                ${authHtml}
+                <div class="nav-group">${linksHtml}</div>
+                <div class="nav-auth">${authHtml}</div>
             </nav>
         </div>
     `;
@@ -165,9 +164,7 @@ function renderHeader(activePage) {
 function renderFooter() {
     const footer = document.getElementById("app-footer");
     if (!footer) return;
-    footer.innerHTML = `
-        <p>Restaurant Management System &bull; Group 3 Web Services Project &bull; Plain Java REST API + MySQL + Vanilla JS</p>
-    `;
+    footer.innerHTML = `<p>2026 Restaurant Management System</p>`;
 }
 
 /* ---------------- 1. Landing Page (index.html) ---------------- */

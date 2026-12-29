@@ -1,4 +1,4 @@
--- Restaurant Management System (Group 3)
+-- Restaurant Management System
 -- Complete MySQL Schema and Sample Data
 
 CREATE DATABASE IF NOT EXISTS restaurant_management
