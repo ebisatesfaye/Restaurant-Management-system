@@ -37,7 +37,7 @@ public class ReviewDao {
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
                     int id = keys.getInt(1);
-                    return findById(id).orElseThrow(() -> new SQLException("Created review could not be loaded"));
+                    return findById(conn, id).orElseThrow(() -> new SQLException("Created review could not be loaded"));
                 }
             }
             throw new SQLException("Failed to retrieve generated review ID");
@@ -45,9 +45,14 @@ public class ReviewDao {
     }
 
     public Optional<Review> findById(int id) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            return findById(conn, id);
+        }
+    }
+
+    private Optional<Review> findById(Connection conn, int id) throws SQLException {
         String sql = BASE_SELECT + "WHERE rv.id = ?";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
@@ -55,6 +60,38 @@ public class ReviewDao {
                 }
                 return Optional.empty();
             }
+        }
+    }
+
+    public boolean existsByUserAndRestaurant(int userId, int restaurantId) throws SQLException {
+        String sql = "SELECT 1 FROM reviews WHERE user_id = ? AND restaurant_id = ? LIMIT 1";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, userId);
+            stmt.setInt(2, restaurantId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public boolean update(int id, int rating, String comment) throws SQLException {
+        String sql = "UPDATE reviews SET rating = ?, comment = ? WHERE id = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, rating);
+            stmt.setString(2, comment);
+            stmt.setInt(3, id);
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    public boolean deleteById(int id) throws SQLException {
+        String sql = "DELETE FROM reviews WHERE id = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+            return stmt.executeUpdate() > 0;
         }
     }
 
@@ -74,11 +111,16 @@ public class ReviewDao {
     }
 
     public List<Review> findRecent(int limit) throws SQLException {
-        String sql = BASE_SELECT + "ORDER BY rv.created_at DESC, rv.id DESC LIMIT ?";
+        return findRecent(limit, 0);
+    }
+
+    public List<Review> findRecent(int limit, int offset) throws SQLException {
+        String sql = BASE_SELECT + "ORDER BY rv.created_at DESC, rv.id DESC LIMIT ? OFFSET ?";
         List<Review> reviews = new ArrayList<>();
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, limit);
+            stmt.setInt(2, offset);
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     reviews.add(mapRow(rs));

@@ -59,7 +59,8 @@ Restaurant-Management-system/
 
 1. **Authentication & Authorization**
    - Customer registration (`POST /api/auth/register`)
-   - Login / Logout with PBKDF2 password verification and Bearer token sessions
+   - Login / Logout with PBKDF2 password verification, rate limiting, and Bearer token sessions
+   - Self-service profile update (`PUT /api/auth/me`) and password change (`POST /api/auth/change-password`)
    - Role-based access control for `ADMIN`, `MANAGER`, and `CUSTOMER`
    - Admin user management (`GET/POST/PUT/DELETE /api/users`)
 2. **Restaurant Management**
@@ -96,13 +97,13 @@ Restaurant-Management-system/
 sudo mysql < backend/src/main/resources/database.sql
 ```
 
-2. Create the dedicated MySQL user matching `backend/src/main/resources/config.properties` (or set custom `DB_URL`, `DB_USER`, `DB_PASSWORD` environment variables):
+2. Create the dedicated MySQL user matching `backend/src/main/resources/config.properties` (or set custom `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_TIMEZONE` environment variables):
 
 ```bash
-sudo mysql -e "CREATE USER IF NOT EXISTS 'restaurant_user'@'localhost' IDENTIFIED BY 'restaurant_pass'; GRANT ALL PRIVILEGES ON restaurant_management.* TO 'restaurant_user'@'localhost'; FLUSH PRIVILEGES;"
+sudo mysql -e "CREATE USER IF NOT EXISTS 'restaurant_user'@'localhost' IDENTIFIED BY '1234'; GRANT ALL PRIVILEGES ON restaurant_management.* TO 'restaurant_user'@'localhost'; FLUSH PRIVILEGES;"
 ```
 
-> **Custom Credentials:** You can override database settings without editing files by exporting `DB_URL`, `DB_USER`, `DB_PASSWORD`, and `SERVER_PORT` before starting the backend.
+> **Custom Credentials:** Override database and server settings without editing files by exporting `DB_URL`, `DB_USER`, `DB_PASSWORD`, `SERVER_PORT`, and `APP_TIMEZONE` (e.g., `UTC` or `Africa/Addis_Ababa`) before starting the backend. Change the default password (`1234`) before deploying outside local development.
 
 ---
 
@@ -143,7 +144,9 @@ Open `http://localhost:5500/index.html` in your browser.
 
 ---
 
-## Default Sample Accounts
+## Default Sample Accounts (Local Development Only)
+
+> Remove or disable the quick-fill demo buttons in `frontend/login.html` and rotate default passwords before exposing the app publicly.
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
@@ -160,11 +163,11 @@ See [API_DOCUMENTATION.md](API_DOCUMENTATION.md) for complete parameters, HTTP s
 
 | Group | Method & Path | Access |
 | :--- | :--- | :--- |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Public / Auth |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET/PUT /api/auth/me`, `POST /api/auth/change-password` | Public / Auth |
 | Users | `GET /api/users`, `POST /api/users`, `PUT /api/users/{id}`, `DELETE /api/users/{id}` | `ADMIN` |
-| Restaurants | `GET /api/restaurants`, `GET /api/restaurants/{id}`, `POST /api/restaurants`, `PUT /api/restaurants/{id}`, `DELETE /api/restaurants/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
-| Categories | `GET /api/restaurants/{id}/categories`, `POST /api/categories`, `PUT /api/categories/{id}`, `DELETE /api/categories/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
-| Menu Items | `GET /api/categories/{id}/items`, `POST /api/menu-items`, `PUT /api/menu-items/{id}`, `PATCH /api/menu-items/{id}/availability`, `DELETE /api/menu-items/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
+| Restaurants | `GET /api/restaurants`, `GET /api/restaurants/{id}`, `GET /api/restaurants/{id}/menu`, `POST /api/restaurants`, `PUT /api/restaurants/{id}`, `DELETE /api/restaurants/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
+| Categories | `GET /api/restaurants/{id}/categories`, `GET /api/categories/{id}`, `POST /api/categories`, `PUT /api/categories/{id}`, `DELETE /api/categories/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
+| Menu Items | `GET /api/categories/{id}/items`, `GET /api/menu-items/{id}`, `POST /api/menu-items`, `PUT /api/menu-items/{id}`, `PATCH /api/menu-items/{id}/availability`, `DELETE /api/menu-items/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
 | Reservations | `POST /api/reservations`, `GET /api/reservations`, `GET /api/reservations/{id}`, `PUT /api/reservations/{id}/status`, `DELETE /api/reservations/{id}` | Authenticated (`CUSTOMER` own only / `ADMIN`, `MANAGER` all) |
-| Reviews | `POST /api/reviews`, `GET /api/restaurants/{id}/reviews`, `GET /api/reviews` | Authenticated (POST) / Public (GET) |
+| Reviews | `POST /api/reviews`, `PUT /api/reviews/{id}`, `DELETE /api/reviews/{id}`, `GET /api/restaurants/{id}/reviews`, `GET /api/reviews` | Authenticated (write; author/staff delete) / Public (GET) |
 | Statistics | `GET /api/statistics` | `ADMIN`, `MANAGER` |

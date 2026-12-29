@@ -68,8 +68,15 @@ const ApiClient = (() => {
         }
 
         if (!response.ok) {
-            if (response.status === 401 && path !== "/auth/login" && path !== "/auth/register") {
+            const isAuthCredentialCheck =
+                path === "/auth/login" || path === "/auth/register" || path === "/auth/change-password";
+            if (response.status === 401 && !isAuthCredentialCheck) {
                 clearSession();
+                const currentPage = window.location.pathname.split("/").pop() || "dashboard.html";
+                if (currentPage !== "login.html" && currentPage !== "register.html") {
+                    const redirectTarget = currentPage + (window.location.search || "");
+                    window.location.href = "login.html?expired=1&redirect=" + encodeURIComponent(redirectTarget);
+                }
             }
             const errMsg = (data && (data.error || data.message)) || ("Request failed with status " + response.status);
             const err = new Error(errMsg);
@@ -87,11 +94,13 @@ const ApiClient = (() => {
         setSession,
         clearSession,
 
-        // Auth
+        // Auth & Profile
         register: (payload) => request("/auth/register", { method: "POST", body: payload }),
         login: (payload) => request("/auth/login", { method: "POST", body: payload }),
         logout: () => request("/auth/logout", { method: "POST" }),
         getMe: () => request("/auth/me"),
+        updateProfile: (payload) => request("/auth/me", { method: "PUT", body: payload }),
+        changePassword: (payload) => request("/auth/change-password", { method: "POST", body: payload }),
 
         // Users (ADMIN)
         getUsers: () => request("/users"),
@@ -110,6 +119,7 @@ const ApiClient = (() => {
         deleteRestaurant: (id) => request("/restaurants/" + id, { method: "DELETE" }),
 
         // Menu Categories & Items
+        getRestaurantMenu: (restaurantId) => request("/restaurants/" + restaurantId + "/menu"),
         getCategories: (restaurantId) => request("/restaurants/" + restaurantId + "/categories"),
         createCategory: (payload) => request("/categories", { method: "POST", body: payload }),
         updateCategory: (id, payload) => request("/categories/" + id, { method: "PUT", body: payload }),
@@ -138,6 +148,8 @@ const ApiClient = (() => {
 
         // Reviews
         createReview: (payload) => request("/reviews", { method: "POST", body: payload }),
+        updateReview: (id, payload) => request("/reviews/" + id, { method: "PUT", body: payload }),
+        deleteReview: (id) => request("/reviews/" + id, { method: "DELETE" }),
         getRestaurantReviews: (restaurantId) => request("/restaurants/" + restaurantId + "/reviews"),
         getRecentReviews: () => request("/reviews"),
 

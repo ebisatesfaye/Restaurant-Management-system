@@ -33,9 +33,14 @@ public class UserDao {
     }
 
     public Optional<User> findById(int id) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            return findById(conn, id);
+        }
+    }
+
+    private Optional<User> findById(Connection conn, int id) throws SQLException {
         String sql = "SELECT id, full_name, email, password, role, created_at FROM users WHERE id = ?";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
@@ -47,13 +52,25 @@ public class UserDao {
     }
 
     public List<User> findAll() throws SQLException {
-        String sql = "SELECT id, full_name, email, password, role, created_at FROM users ORDER BY id ASC";
+        return findAll(null, null);
+    }
+
+    public List<User> findAll(Integer limit, Integer offset) throws SQLException {
+        StringBuilder sql = new StringBuilder("SELECT id, full_name, email, password, role, created_at FROM users ORDER BY id ASC");
+        if (limit != null) {
+            sql.append(" LIMIT ? OFFSET ?");
+        }
         List<User> users = new ArrayList<>();
         try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            while (rs.next()) {
-                users.add(mapRow(rs));
+             PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
+            if (limit != null) {
+                stmt.setInt(1, limit);
+                stmt.setInt(2, offset != null ? offset : 0);
+            }
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    users.add(mapRow(rs));
+                }
             }
         }
         return users;
@@ -71,10 +88,30 @@ public class UserDao {
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
                     int id = keys.getInt(1);
-                    return findById(id).orElseThrow(() -> new SQLException("Created user could not be loaded"));
+                    return findById(conn, id).orElseThrow(() -> new SQLException("Created user could not be loaded"));
                 }
             }
             throw new SQLException("Failed to retrieve generated user ID");
+        }
+    }
+
+    public boolean updateProfile(int id, String fullName) throws SQLException {
+        String sql = "UPDATE users SET full_name = ? WHERE id = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, fullName);
+            stmt.setInt(2, id);
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    public boolean updatePassword(int id, String hashedPassword) throws SQLException {
+        String sql = "UPDATE users SET password = ? WHERE id = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, hashedPassword);
+            stmt.setInt(2, id);
+            return stmt.executeUpdate() > 0;
         }
     }
 

@@ -6,8 +6,10 @@ import com.restaurant.util.ApiException;
 import com.restaurant.util.AuthContext;
 import com.restaurant.util.HttpUtil;
 import com.restaurant.util.JsonUtil;
+import com.restaurant.util.RateLimiter;
 import com.sun.net.httpserver.HttpExchange;
 
+import java.time.Duration;
 import java.util.Map;
 
 /**
@@ -16,6 +18,8 @@ import java.util.Map;
 public class AuthController extends BaseController {
 
     private final AuthService authService;
+    private final RateLimiter loginLimiter = new RateLimiter(20, Duration.ofMinutes(1));
+    private final RateLimiter registerLimiter = new RateLimiter(10, Duration.ofMinutes(1));
 
     public AuthController(AuthService authService) {
         this.authService = authService;
@@ -29,6 +33,10 @@ public class AuthController extends BaseController {
                     methodNotAllowed(exchange);
                     return;
                 }
+                registerLimiter.checkAllowed(
+                        HttpUtil.getClientIp(exchange),
+                        "Too many registration attempts. Please try again later."
+                );
                 RegisterRequest reg = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), RegisterRequest.class);
                 Map<String, Object> regResult = authService.register(reg.fullName, reg.email, reg.password);
                 HttpUtil.sendJson(exchange, 201, regResult);
@@ -39,6 +47,10 @@ public class AuthController extends BaseController {
                     methodNotAllowed(exchange);
                     return;
                 }
+                loginLimiter.checkAllowed(
+                        HttpUtil.getClientIp(exchange),
+                        "Too many login attempts. Please wait a minute and try again."
+                );
                 LoginRequest login = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), LoginRequest.class);
                 Map<String, Object> loginResult = authService.login(login.email, login.password);
                 HttpUtil.sendJson(exchange, 200, loginResult);
@@ -55,13 +67,31 @@ public class AuthController extends BaseController {
                 return;
 
             case "/api/auth/me":
-                if (!"GET".equals(method)) {
+                if ("GET".equals(method)) {
+                    AuthContext meCtx = HttpUtil.requireAuth(exchange);
+                    User currentUser = authService.getCurrentUser(meCtx);
+                    HttpUtil.sendJson(exchange, 200, currentUser);
+                    return;
+                }
+                if ("PUT".equals(method)) {
+                    AuthContext meCtx = HttpUtil.requireAuth(exchange);
+                    ProfileUpdateRequest req = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), ProfileUpdateRequest.class);
+                    User updated = authService.updateProfile(meCtx, req.fullName);
+                    HttpUtil.sendJson(exchange, 200, updated);
+                    return;
+                }
+                methodNotAllowed(exchange);
+                return;
+
+            case "/api/auth/change-password":
+                if (!"POST".equals(method)) {
                     methodNotAllowed(exchange);
                     return;
                 }
-                AuthContext meCtx = HttpUtil.requireAuth(exchange);
-                User currentUser = authService.getCurrentUser(meCtx);
-                HttpUtil.sendJson(exchange, 200, currentUser);
+                AuthContext pwdCtx = HttpUtil.requireAuth(exchange);
+                ChangePasswordRequest pwdReq = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), ChangePasswordRequest.class);
+                authService.changePassword(pwdCtx, pwdReq.currentPassword, pwdReq.newPassword);
+                HttpUtil.sendMessage(exchange, 200, "Password updated successfully");
                 return;
 
             default:
@@ -78,5 +108,14 @@ public class AuthController extends BaseController {
     private static class LoginRequest {
         String email;
         String password;
+    }
+
+    private static class ProfileUpdateRequest {
+        String fullName;
+    }
+
+    private static class ChangePasswordRequest {
+        String currentPassword;
+        String newPassword;
     }
 }

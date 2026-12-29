@@ -38,10 +38,30 @@ public class MenuItemDao {
         return items;
     }
 
-    public Optional<MenuItem> findById(int id) throws SQLException {
-        String sql = BASE_SELECT + "WHERE mi.id = ?";
+    public List<MenuItem> findByRestaurantId(int restaurantId) throws SQLException {
+        String sql = BASE_SELECT + "WHERE mc.restaurant_id = ? ORDER BY mc.id ASC, mi.id ASC";
+        List<MenuItem> items = new ArrayList<>();
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, restaurantId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    items.add(mapRow(rs));
+                }
+            }
+        }
+        return items;
+    }
+
+    public Optional<MenuItem> findById(int id) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            return findById(conn, id);
+        }
+    }
+
+    private Optional<MenuItem> findById(Connection conn, int id) throws SQLException {
+        String sql = BASE_SELECT + "WHERE mi.id = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
@@ -66,7 +86,7 @@ public class MenuItemDao {
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
                     int id = keys.getInt(1);
-                    return findById(id).orElseThrow(() -> new SQLException("Created menu item could not be loaded"));
+                    return findById(conn, id).orElseThrow(() -> new SQLException("Created menu item could not be loaded"));
                 }
             }
             throw new SQLException("Failed to retrieve generated menu item ID");

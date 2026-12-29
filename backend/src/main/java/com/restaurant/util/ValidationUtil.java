@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 public final class ValidationUtil {
 
     private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+            Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9+_.-]*[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z]{2,}$");
     private static final Pattern PHONE_PATTERN =
             Pattern.compile("^[0-9+\\-()\\s]{6,40}$");
     private static final Set<String> VALID_ROLES = Set.of("ADMIN", "MANAGER", "CUSTOMER");
@@ -48,7 +48,8 @@ public final class ValidationUtil {
 
     public static String validateEmail(String rawEmail) {
         String email = requireNonBlank(rawEmail, "Email", 160).toLowerCase(Locale.ROOT);
-        if (!EMAIL_PATTERN.matcher(email).matches()) {
+        int atIdx = email.indexOf('@');
+        if (atIdx <= 0 || email.substring(0, atIdx).contains("..") || !EMAIL_PATTERN.matcher(email).matches()) {
             throw ApiException.badRequest("Invalid email address format");
         }
         return email;
@@ -142,5 +143,29 @@ public final class ValidationUtil {
             throw ApiException.badRequest("Status must be PENDING, CONFIRMED, or CANCELLED");
         }
         return status;
+    }
+
+    public static Integer parseOptionalPositiveInt(String raw, String fieldName) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return parsePositiveInt(raw, fieldName);
+    }
+
+    public static int clampLimit(String rawLimit, int defaultLimit, int maxLimit) {
+        if (rawLimit == null || rawLimit.isBlank()) {
+            return defaultLimit;
+        }
+        int parsed = parsePositiveInt(rawLimit, "limit");
+        return Math.min(parsed, maxLimit);
+    }
+
+    public static int parseOffset(String rawPage, String rawLimit, int defaultLimit, int maxLimit) {
+        if (rawPage == null || rawPage.isBlank()) {
+            return 0;
+        }
+        int page = parsePositiveInt(rawPage, "page");
+        int limit = clampLimit(rawLimit, defaultLimit, maxLimit);
+        return (page - 1) * limit;
     }
 }

@@ -50,6 +50,10 @@
                     <div class="stat-label">Cancelled Reservations</div>
                     <div class="stat-value" id="stat-cancelled-reservations">0</div>
                 </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Reviews</div>
+                    <div class="stat-value" id="stat-total-reviews">0</div>
+                </div>
             </div>
         </section>
 
@@ -95,6 +99,48 @@
                     </thead>
                     <tbody id="recent-reservations-tbody"></tbody>
                 </table>
+            </div>
+        </section>
+
+        <!-- My Profile & Password -->
+        <section id="profile-section" class="card">
+            <div class="card-header">
+                <h2>My Profile &amp; Security</h2>
+            </div>
+            <div class="grid-2">
+                <form id="profile-form">
+                    <h3 style="margin-bottom:0.75rem;">Update Profile</h3>
+                    <div class="form-group">
+                        <label for="profile-fullname">Full Name</label>
+                        <input type="text" id="profile-fullname" required minlength="2" maxlength="120" placeholder="Your full name">
+                    </div>
+                    <div class="form-group">
+                        <label for="profile-email">Email Address</label>
+                        <input type="email" id="profile-email" disabled>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Profile</button>
+                    </div>
+                </form>
+
+                <form id="change-password-form">
+                    <h3 style="margin-bottom:0.75rem;">Change Password</h3>
+                    <div class="form-group">
+                        <label for="pwd-current">Current Password</label>
+                        <input type="password" id="pwd-current" required placeholder="Current password">
+                    </div>
+                    <div class="form-group">
+                        <label for="pwd-new">New Password</label>
+                        <input type="password" id="pwd-new" required minlength="6" maxlength="128" placeholder="At least 6 characters">
+                    </div>
+                    <div class="form-group">
+                        <label for="pwd-confirm">Confirm New Password</label>
+                        <input type="password" id="pwd-confirm" required minlength="6" placeholder="Repeat new password">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-secondary">Update Password</button>
+                    </div>
+                </form>
             </div>
         </section>
 

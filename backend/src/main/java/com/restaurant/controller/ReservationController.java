@@ -36,12 +36,14 @@ public class ReservationController extends BaseController {
             if ("GET".equals(method)) {
                 Map<String, String> query = HttpUtil.parseQueryParams(exchange);
                 String status = query.get("status");
-                Integer restaurantId = null;
-                String rawRestaurantId = query.get("restaurantId");
-                if (rawRestaurantId != null && !rawRestaurantId.isBlank()) {
-                    restaurantId = ValidationUtil.parsePositiveInt(rawRestaurantId, "restaurantId");
-                }
-                HttpUtil.sendJson(exchange, 200, reservationService.list(actor, status, restaurantId));
+                Integer restaurantId = ValidationUtil.parseOptionalPositiveInt(query.get("restaurantId"), "restaurantId");
+                String rawLimit = query.get("limit");
+                String rawPage = query.get("page");
+                Integer limit = (rawLimit != null && !rawLimit.isBlank()) || (rawPage != null && !rawPage.isBlank())
+                        ? ValidationUtil.clampLimit(rawLimit, 50, 200)
+                        : null;
+                Integer offset = limit != null ? ValidationUtil.parseOffset(rawPage, rawLimit, 50, 200) : null;
+                HttpUtil.sendJson(exchange, 200, reservationService.list(actor, status, restaurantId, limit, offset));
                 return;
             }
             methodNotAllowed(exchange);

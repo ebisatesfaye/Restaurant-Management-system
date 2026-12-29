@@ -33,7 +33,13 @@ public class RestaurantController extends BaseController {
         if ("/api/restaurants".equals(path)) {
             if ("GET".equals(method)) {
                 Map<String, String> query = HttpUtil.parseQueryParams(exchange);
-                HttpUtil.sendJson(exchange, 200, restaurantService.listAll(query.get("search")));
+                String rawLimit = query.get("limit");
+                String rawPage = query.get("page");
+                Integer limit = (rawLimit != null && !rawLimit.isBlank()) || (rawPage != null && !rawPage.isBlank())
+                        ? ValidationUtil.clampLimit(rawLimit, 50, 200)
+                        : null;
+                Integer offset = limit != null ? ValidationUtil.parseOffset(rawPage, rawLimit, 50, 200) : null;
+                HttpUtil.sendJson(exchange, 200, restaurantService.listAll(query.get("search"), limit, offset));
                 return;
             }
             if ("POST".equals(method)) {
@@ -77,6 +83,14 @@ public class RestaurantController extends BaseController {
                 if ("categories".equals(segments[1])) {
                     if ("GET".equals(method)) {
                         menuController.handleListCategoriesByRestaurant(exchange, restaurantId);
+                        return;
+                    }
+                    methodNotAllowed(exchange);
+                    return;
+                }
+                if ("menu".equals(segments[1])) {
+                    if ("GET".equals(method)) {
+                        menuController.handleGetFullMenu(exchange, restaurantId);
                         return;
                     }
                     methodNotAllowed(exchange);

@@ -24,6 +24,10 @@ public class MenuController extends BaseController {
         HttpUtil.sendJson(exchange, 200, menuService.listCategoriesByRestaurant(restaurantId));
     }
 
+    public void handleGetFullMenu(HttpExchange exchange, int restaurantId) throws Exception {
+        HttpUtil.sendJson(exchange, 200, menuService.getFullMenu(restaurantId));
+    }
+
     @Override
     protected void route(HttpExchange exchange, String method, String path) throws Exception {
         if (path.startsWith("/api/categories")) {
@@ -54,6 +58,10 @@ public class MenuController extends BaseController {
             String[] segments = path.substring(prefix.length()).split("/");
             if (segments.length == 1) {
                 int categoryId = ValidationUtil.parsePositiveInt(segments[0], "Category ID");
+                if ("GET".equals(method)) {
+                    HttpUtil.sendJson(exchange, 200, menuService.getCategoryById(categoryId));
+                    return;
+                }
                 if ("PUT".equals(method)) {
                     HttpUtil.requireRole(exchange, "ADMIN", "MANAGER");
                     MenuCategory input = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), MenuCategory.class);
@@ -101,6 +109,10 @@ public class MenuController extends BaseController {
             String[] segments = path.substring(prefix.length()).split("/");
             if (segments.length == 1) {
                 int itemId = ValidationUtil.parsePositiveInt(segments[0], "Menu item ID");
+                if ("GET".equals(method)) {
+                    HttpUtil.sendJson(exchange, 200, menuService.getItemById(itemId));
+                    return;
+                }
                 if ("PUT".equals(method)) {
                     HttpUtil.requireRole(exchange, "ADMIN", "MANAGER");
                     MenuItem input = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), MenuItem.class);

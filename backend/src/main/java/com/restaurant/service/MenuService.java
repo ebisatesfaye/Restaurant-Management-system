@@ -5,13 +5,17 @@ import com.restaurant.dao.MenuItemDao;
 import com.restaurant.dao.RestaurantDao;
 import com.restaurant.model.MenuCategory;
 import com.restaurant.model.MenuItem;
+import com.restaurant.model.Restaurant;
 import com.restaurant.util.ApiException;
 import com.restaurant.util.ValidationUtil;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Business logic and validation for menu categories and menu items.
@@ -33,6 +37,47 @@ public class MenuService {
             throw ApiException.notFound("Restaurant not found");
         }
         return categoryDao.findByRestaurantId(restaurantId);
+    }
+
+    public MenuCategory getCategoryById(int id) throws SQLException {
+        return categoryDao.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Menu category not found"));
+    }
+
+    /**
+     * Returns a restaurant's full menu grouped by category in 2 queries (no N+1).
+     */
+    public Map<String, Object> getFullMenu(int restaurantId) throws SQLException {
+        Restaurant restaurant = restaurantDao.findById(restaurantId)
+                .orElseThrow(() -> ApiException.notFound("Restaurant not found"));
+        List<MenuCategory> categories = categoryDao.findByRestaurantId(restaurantId);
+        List<MenuItem> allItems = itemDao.findByRestaurantId(restaurantId);
+
+        Map<Integer, List<MenuItem>> itemsByCategory = new LinkedHashMap<>();
+        for (MenuCategory cat : categories) {
+            itemsByCategory.put(cat.getId(), new ArrayList<>());
+        }
+        for (MenuItem item : allItems) {
+            itemsByCategory.computeIfAbsent(item.getCategoryId(), k -> new ArrayList<>()).add(item);
+        }
+
+        List<Map<String, Object>> grouped = new ArrayList<>();
+        for (MenuCategory cat : categories) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("id", cat.getId());
+            entry.put("restaurantId", cat.getRestaurantId());
+            entry.put("name", cat.getName());
+            entry.put("description", cat.getDescription());
+            entry.put("items", itemsByCategory.getOrDefault(cat.getId(), List.of()));
+            grouped.add(entry);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("restaurantId", restaurant.getId());
+        result.put("restaurantName", restaurant.getName());
+        result.put("categories", grouped);
+        result.put("items", allItems);
+        return result;
     }
 
     public MenuCategory createCategory(MenuCategory input) throws SQLException {
@@ -98,6 +143,11 @@ public class MenuService {
         categoryDao.findById(categoryId)
                 .orElseThrow(() -> ApiException.notFound("Menu category not found"));
         return itemDao.findByCategoryId(categoryId);
+    }
+
+    public MenuItem getItemById(int id) throws SQLException {
+        return itemDao.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Menu item not found"));
     }
 
     public MenuItem createItem(MenuItem input) throws SQLException {

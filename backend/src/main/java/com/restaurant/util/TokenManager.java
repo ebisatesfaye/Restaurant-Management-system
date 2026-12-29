@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Manages active Bearer session tokens in memory with expiration and revocation.
@@ -17,11 +18,19 @@ public final class TokenManager {
     private static final Duration TOKEN_TTL = Duration.ofHours(24);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Map<String, AuthContext> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
+    private static final AtomicLong OP_COUNTER = new AtomicLong(0);
 
     private TokenManager() {
     }
 
     public static String issueToken(User user) {
+        return issueToken(user, TOKEN_TTL);
+    }
+
+    public static String issueToken(User user, Duration ttl) {
+        if (OP_COUNTER.incrementAndGet() % 100 == 0) {
+            purgeExpired();
+        }
         byte[] bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -31,7 +40,7 @@ public final class TokenManager {
                 user.getFullName(),
                 user.getEmail(),
                 user.getRole(),
-                Instant.now().plus(TOKEN_TTL)
+                Instant.now().plus(ttl)
         );
         ACTIVE_SESSIONS.put(token, context);
         return token;
@@ -78,7 +87,19 @@ public final class TokenManager {
         });
     }
 
+    public static int purgeExpired() {
+        Instant now = Instant.now();
+        int before = ACTIVE_SESSIONS.size();
+        ACTIVE_SESSIONS.entrySet().removeIf(entry -> now.isAfter(entry.getValue().getExpiresAt()));
+        return Math.max(0, before - ACTIVE_SESSIONS.size());
+    }
+
+    public static int activeSessionCount() {
+        return ACTIVE_SESSIONS.size();
+    }
+
     public static void clearAll() {
         ACTIVE_SESSIONS.clear();
+        OP_COUNTER.set(0);
     }
 }

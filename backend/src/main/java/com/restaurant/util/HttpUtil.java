@@ -28,6 +28,7 @@ public final class HttpUtil {
         headers.set("Access-Control-Allow-Origin", "*");
         headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
         headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        headers.set("Access-Control-Expose-Headers", "X-Total-Count");
     }
 
     public static boolean handlePreflight(HttpExchange exchange) throws IOException {
@@ -122,6 +123,17 @@ public final class HttpUtil {
             params.put(key, val);
         }
         return params;
+    }
+
+    public static String getClientIp(HttpExchange exchange) {
+        String forwarded = exchange.getRequestHeaders().getFirst("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        if (exchange.getRemoteAddress() != null && exchange.getRemoteAddress().getAddress() != null) {
+            return exchange.getRemoteAddress().getAddress().getHostAddress();
+        }
+        return "unknown";
     }
 
     public static String getNormalizedPath(HttpExchange exchange) {

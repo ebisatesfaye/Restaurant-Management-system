@@ -24,7 +24,11 @@ public class UserService {
     }
 
     public List<User> listAll() throws SQLException {
-        return userDao.findAll().stream()
+        return listAll(null, null);
+    }
+
+    public List<User> listAll(Integer limit, Integer offset) throws SQLException {
+        return userDao.findAll(limit, offset).stream()
                 .map(User::withoutPassword)
                 .collect(Collectors.toList());
     }

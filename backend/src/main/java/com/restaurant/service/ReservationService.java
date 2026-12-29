@@ -1,5 +1,6 @@
 package com.restaurant.service;
 
+import com.restaurant.config.DatabaseConfig;
 import com.restaurant.dao.ReservationDao;
 import com.restaurant.dao.RestaurantDao;
 import com.restaurant.model.Reservation;
@@ -9,6 +10,7 @@ import com.restaurant.util.AuthContext;
 import com.restaurant.util.ValidationUtil;
 
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -22,10 +24,16 @@ public class ReservationService {
     private static final DateTimeFormatter SQL_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private final ReservationDao reservationDao;
     private final RestaurantDao restaurantDao;
+    private final Clock clock;
 
     public ReservationService(ReservationDao reservationDao, RestaurantDao restaurantDao) {
+        this(reservationDao, restaurantDao, Clock.system(DatabaseConfig.getAppZoneId()));
+    }
+
+    public ReservationService(ReservationDao reservationDao, RestaurantDao restaurantDao, Clock clock) {
         this.reservationDao = reservationDao;
         this.restaurantDao = restaurantDao;
+        this.clock = clock;
     }
 
     public Reservation create(Reservation input, AuthContext actor) throws SQLException {
@@ -36,25 +44,30 @@ public class ReservationService {
                 .orElseThrow(() -> ApiException.notFound("Restaurant not found"));
 
         LocalDate date = ValidationUtil.parseDate(input.getReservationDate(), "Reservation date");
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         if (date.isBefore(today)) {
             throw ApiException.badRequest("Reservation date cannot be in the past");
         }
 
         LocalTime time = ValidationUtil.parseTime(input.getReservationTime(), "Reservation time");
-        if (date.equals(today) && time.isBefore(LocalTime.now())) {
+        if (date.equals(today) && time.isBefore(LocalTime.now(clock))) {
             throw ApiException.badRequest("Reservation time cannot be in the past");
         }
 
         validateWithinOpeningHours(time, restaurant);
 
         int guests = ValidationUtil.requireRange(input.getNumberOfGuests(), 1, 50, "Number of guests");
+        String sqlTime = time.format(SQL_TIME_FORMAT);
+
+        if (reservationDao.existsActiveDuplicate(actor.getUserId(), restaurant.getId(), date.toString(), sqlTime)) {
+            throw ApiException.conflict("You already have an active reservation at this restaurant for that date and time");
+        }
 
         Reservation reservation = new Reservation();
         reservation.setUserId(actor.getUserId());
         reservation.setRestaurantId(restaurant.getId());
         reservation.setReservationDate(date.toString());
-        reservation.setReservationTime(time.format(SQL_TIME_FORMAT));
+        reservation.setReservationTime(sqlTime);
         reservation.setNumberOfGuests(guests);
         reservation.setStatus("PENDING");
 
@@ -62,12 +75,21 @@ public class ReservationService {
     }
 
     public List<Reservation> list(AuthContext actor, String statusFilter, Integer restaurantIdFilter) throws SQLException {
+        return list(actor, statusFilter, restaurantIdFilter, null, null);
+    }
+
+    public List<Reservation> list(
+            AuthContext actor,
+            String statusFilter,
+            Integer restaurantIdFilter,
+            Integer limit,
+            Integer offset) throws SQLException {
         String normalizedStatus = null;
         if (statusFilter != null && !statusFilter.isBlank()) {
             normalizedStatus = ValidationUtil.validateReservationStatus(statusFilter);
         }
         Integer userIdFilter = actor.hasRole("ADMIN", "MANAGER") ? null : actor.getUserId();
-        return reservationDao.findAll(userIdFilter, normalizedStatus, restaurantIdFilter);
+        return reservationDao.findAll(userIdFilter, normalizedStatus, restaurantIdFilter, limit, offset);
     }
 
     public Reservation getById(int id, AuthContext actor) throws SQLException {
@@ -83,23 +105,50 @@ public class ReservationService {
         Reservation existing = reservationDao.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Reservation not found"));
         String targetStatus = ValidationUtil.validateReservationStatus(rawStatus);
+        String currentStatus = existing.getStatus();
 
-        if (!actor.hasRole("ADMIN", "MANAGER")) {
+        boolean isStaff = actor.hasRole("ADMIN", "MANAGER");
+        if (!isStaff) {
             if (existing.getUserId() != actor.getUserId()) {
                 throw ApiException.forbidden("You can only modify your own reservations");
             }
             if (!"CANCELLED".equals(targetStatus)) {
                 throw ApiException.forbidden("Customers can only cancel reservations");
             }
+            if (isPastReservation(existing)) {
+                throw ApiException.badRequest("Past reservations cannot be cancelled");
+            }
         }
 
-        if ("CANCELLED".equals(existing.getStatus()) && "CANCELLED".equals(targetStatus)) {
-            throw ApiException.badRequest("Reservation is already cancelled");
+        if ("CANCELLED".equals(currentStatus)) {
+            if ("CANCELLED".equals(targetStatus)) {
+                throw ApiException.badRequest("Reservation is already cancelled");
+            }
+            throw ApiException.badRequest("Cancelled reservations cannot be reopened");
+        }
+        if ("CONFIRMED".equals(currentStatus) && "PENDING".equals(targetStatus)) {
+            throw ApiException.badRequest("Confirmed reservations cannot be reverted to PENDING");
+        }
+        if (currentStatus.equals(targetStatus)) {
+            return existing;
         }
 
         reservationDao.updateStatus(id, targetStatus);
         return reservationDao.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Reservation not found"));
+    }
+
+    private boolean isPastReservation(Reservation reservation) {
+        LocalDate date = ValidationUtil.parseDate(reservation.getReservationDate(), "Reservation date");
+        LocalDate today = LocalDate.now(clock);
+        if (date.isBefore(today)) {
+            return true;
+        }
+        if (date.equals(today)) {
+            LocalTime time = ValidationUtil.parseTime(reservation.getReservationTime(), "Reservation time");
+            return time.isBefore(LocalTime.now(clock));
+        }
+        return false;
     }
 
     public void delete(int id, AuthContext actor) throws SQLException {

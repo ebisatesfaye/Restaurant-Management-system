@@ -9,6 +9,8 @@ import com.restaurant.util.JsonUtil;
 import com.restaurant.util.ValidationUtil;
 import com.sun.net.httpserver.HttpExchange;
 
+import java.util.Map;
+
 /**
  * REST endpoints for administrator user management (/api/users/*).
  */
@@ -26,7 +28,14 @@ public class UserController extends BaseController {
 
         if ("/api/users".equals(path)) {
             if ("GET".equals(method)) {
-                HttpUtil.sendJson(exchange, 200, userService.listAll());
+                Map<String, String> query = HttpUtil.parseQueryParams(exchange);
+                String rawLimit = query.get("limit");
+                String rawPage = query.get("page");
+                Integer limit = (rawLimit != null && !rawLimit.isBlank()) || (rawPage != null && !rawPage.isBlank())
+                        ? ValidationUtil.clampLimit(rawLimit, 50, 200)
+                        : null;
+                Integer offset = limit != null ? ValidationUtil.parseOffset(rawPage, rawLimit, 50, 200) : null;
+                HttpUtil.sendJson(exchange, 200, userService.listAll(limit, offset));
                 return;
             }
             if ("POST".equals(method)) {

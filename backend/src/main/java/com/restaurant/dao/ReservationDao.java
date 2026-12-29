@@ -44,7 +44,7 @@ public class ReservationDao {
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
                     int id = keys.getInt(1);
-                    return findById(id).orElseThrow(() -> new SQLException("Created reservation could not be loaded"));
+                    return findById(conn, id).orElseThrow(() -> new SQLException("Created reservation could not be loaded"));
                 }
             }
             throw new SQLException("Failed to retrieve generated reservation ID");
@@ -52,9 +52,14 @@ public class ReservationDao {
     }
 
     public Optional<Reservation> findById(int id) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            return findById(conn, id);
+        }
+    }
+
+    private Optional<Reservation> findById(Connection conn, int id) throws SQLException {
         String sql = BASE_SELECT + "WHERE r.id = ?";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
@@ -65,7 +70,32 @@ public class ReservationDao {
         }
     }
 
+    public boolean existsActiveDuplicate(int userId, int restaurantId, String date, String time) throws SQLException {
+        String sql = "SELECT 1 FROM reservations "
+                + "WHERE user_id = ? AND restaurant_id = ? AND reservation_date = ? AND reservation_time = ? "
+                + "AND status <> 'CANCELLED' LIMIT 1";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, userId);
+            stmt.setInt(2, restaurantId);
+            stmt.setDate(3, Date.valueOf(date));
+            stmt.setTime(4, Time.valueOf(time));
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     public List<Reservation> findAll(Integer userIdFilter, String statusFilter, Integer restaurantIdFilter) throws SQLException {
+        return findAll(userIdFilter, statusFilter, restaurantIdFilter, null, null);
+    }
+
+    public List<Reservation> findAll(
+            Integer userIdFilter,
+            String statusFilter,
+            Integer restaurantIdFilter,
+            Integer limit,
+            Integer offset) throws SQLException {
         StringBuilder sql = new StringBuilder(BASE_SELECT).append("WHERE 1=1 ");
         List<Object> params = new ArrayList<>();
 
@@ -82,6 +112,11 @@ public class ReservationDao {
             params.add(restaurantIdFilter);
         }
         sql.append("ORDER BY r.reservation_date DESC, r.reservation_time DESC, r.id DESC");
+        if (limit != null) {
+            sql.append(" LIMIT ? OFFSET ?");
+            params.add(limit);
+            params.add(offset != null ? offset : 0);
+        }
 
         List<Reservation> list = new ArrayList<>();
         try (Connection conn = DatabaseConfig.getConnection();

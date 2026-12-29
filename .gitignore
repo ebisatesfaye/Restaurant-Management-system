@@ -1,0 +1,21 @@
+# Maven build outputs
+backend/target/
+target/
+
+# IDE and editor files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and local environment overrides
+*.log
+.env
+config.local.properties

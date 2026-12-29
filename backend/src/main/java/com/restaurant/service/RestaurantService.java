@@ -23,7 +23,11 @@ public class RestaurantService {
     }
 
     public List<Restaurant> listAll(String search) throws SQLException {
-        return restaurantDao.findAll(search);
+        return listAll(search, null, null);
+    }
+
+    public List<Restaurant> listAll(String search, Integer limit, Integer offset) throws SQLException {
+        return restaurantDao.findAll(search, limit, offset);
     }
 
     public Restaurant getById(int id) throws SQLException {

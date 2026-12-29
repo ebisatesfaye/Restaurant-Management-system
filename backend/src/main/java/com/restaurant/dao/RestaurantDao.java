@@ -27,19 +27,29 @@ public class RestaurantDao {
                     + "LEFT JOIN reviews rv ON rv.restaurant_id = r.id ";
 
     public List<Restaurant> findAll(String search) throws SQLException {
+        return findAll(search, null, null);
+    }
+
+    public List<Restaurant> findAll(String search, Integer limit, Integer offset) throws SQLException {
         List<Restaurant> list = new ArrayList<>();
         boolean hasSearch = search != null && !search.isBlank();
         String sql = BASE_SELECT
                 + (hasSearch ? "WHERE LOWER(r.name) LIKE ? OR LOWER(r.address) LIKE ? OR LOWER(r.description) LIKE ? " : "")
-                + "GROUP BY r.id ORDER BY r.id ASC";
+                + "GROUP BY r.id ORDER BY r.id ASC"
+                + (limit != null ? " LIMIT ? OFFSET ?" : "");
 
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
+            int idx = 1;
             if (hasSearch) {
                 String pattern = "%" + search.trim().toLowerCase() + "%";
-                stmt.setString(1, pattern);
-                stmt.setString(2, pattern);
-                stmt.setString(3, pattern);
+                stmt.setString(idx++, pattern);
+                stmt.setString(idx++, pattern);
+                stmt.setString(idx++, pattern);
+            }
+            if (limit != null) {
+                stmt.setInt(idx++, limit);
+                stmt.setInt(idx, offset != null ? offset : 0);
             }
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
@@ -51,9 +61,14 @@ public class RestaurantDao {
     }
 
     public Optional<Restaurant> findById(int id) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            return findById(conn, id);
+        }
+    }
+
+    private Optional<Restaurant> findById(Connection conn, int id) throws SQLException {
         String sql = BASE_SELECT + "WHERE r.id = ? GROUP BY r.id";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
@@ -90,7 +105,7 @@ public class RestaurantDao {
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
                     int id = keys.getInt(1);
-                    return findById(id).orElseThrow(() -> new SQLException("Created restaurant could not be loaded"));
+                    return findById(conn, id).orElseThrow(() -> new SQLException("Created restaurant could not be loaded"));
                 }
             }
             throw new SQLException("Failed to retrieve generated restaurant ID");

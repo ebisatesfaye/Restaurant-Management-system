@@ -80,4 +80,33 @@ public class AuthService {
                 .map(User::withoutPassword)
                 .orElseThrow(() -> ApiException.notFound("User account not found"));
     }
+
+    public User updateProfile(AuthContext authContext, String rawFullName) throws SQLException {
+        String fullName = ValidationUtil.requireNonBlank(rawFullName, "Full name", 120);
+        if (!userDao.updateProfile(authContext.getUserId(), fullName)) {
+            throw ApiException.notFound("User account not found");
+        }
+        User updated = userDao.findById(authContext.getUserId())
+                .orElseThrow(() -> ApiException.notFound("User account not found"));
+        TokenManager.updateUserSessions(updated);
+        return updated.withoutPassword();
+    }
+
+    public void changePassword(AuthContext authContext, String currentPassword, String newPassword) throws SQLException {
+        if (currentPassword == null || currentPassword.isEmpty()) {
+            throw ApiException.badRequest("Current password is required");
+        }
+        String validatedNew = ValidationUtil.validatePassword(newPassword);
+        if (currentPassword.equals(validatedNew)) {
+            throw ApiException.badRequest("New password must be different from your current password");
+        }
+
+        User user = userDao.findById(authContext.getUserId())
+                .orElseThrow(() -> ApiException.notFound("User account not found"));
+        if (!PasswordUtil.verifyPassword(currentPassword, user.getPassword())) {
+            throw ApiException.unauthorized("Current password is incorrect");
+        }
+
+        userDao.updatePassword(user.getId(), PasswordUtil.hashPassword(validatedNew));
+    }
 }

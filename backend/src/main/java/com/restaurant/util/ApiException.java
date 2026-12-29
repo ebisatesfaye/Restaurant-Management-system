@@ -32,6 +32,14 @@ public class ApiException extends RuntimeException {
         return new ApiException(404, message);
     }
 
+    public static ApiException conflict(String message) {
+        return new ApiException(409, message);
+    }
+
+    public static ApiException tooManyRequests(String message) {
+        return new ApiException(429, message);
+    }
+
     public static ApiException internal(String message) {
         return new ApiException(500, message);
     }

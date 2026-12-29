@@ -7,6 +7,8 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.Properties;
 
 /**
@@ -25,6 +27,7 @@ public final class DatabaseConfig {
     private static final String user;
     private static final String password;
     private static final int serverPort;
+    private static final ZoneId appZoneId;
 
     static {
         Properties props = new Properties();
@@ -40,6 +43,7 @@ public final class DatabaseConfig {
         user = resolveSetting("DB_USER", "db.user", props, DEFAULT_USER);
         password = resolveSetting("DB_PASSWORD", "db.password", props, DEFAULT_PASSWORD);
         serverPort = parsePort(resolveSetting("SERVER_PORT", "server.port", props, String.valueOf(DEFAULT_PORT)));
+        appZoneId = parseZoneId(resolveSetting("APP_TIMEZONE", "app.timezone", props, ""));
     }
 
     private DatabaseConfig() {
@@ -70,12 +74,28 @@ public final class DatabaseConfig {
         }
     }
 
+    private static ZoneId parseZoneId(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return ZoneId.systemDefault();
+        }
+        try {
+            return ZoneId.of(raw.trim());
+        } catch (DateTimeException e) {
+            System.err.println("Warning: Invalid APP_TIMEZONE '" + raw + "', falling back to system default.");
+            return ZoneId.systemDefault();
+        }
+    }
+
     public static Connection getConnection() throws SQLException {
         return DriverManager.getConnection(url, user, password);
     }
 
     public static int getServerPort() {
         return serverPort;
+    }
+
+    public static ZoneId getAppZoneId() {
+        return appZoneId;
     }
 
     /**

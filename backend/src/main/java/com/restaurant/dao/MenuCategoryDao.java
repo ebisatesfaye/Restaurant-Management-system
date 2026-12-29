@@ -37,12 +37,17 @@ public class MenuCategoryDao {
     }
 
     public Optional<MenuCategory> findById(int id) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            return findById(conn, id);
+        }
+    }
+
+    private Optional<MenuCategory> findById(Connection conn, int id) throws SQLException {
         String sql = "SELECT mc.id, mc.restaurant_id, mc.name, mc.description, r.name AS restaurant_name "
                 + "FROM menu_categories mc "
                 + "JOIN restaurants r ON r.id = mc.restaurant_id "
                 + "WHERE mc.id = ?";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
@@ -80,7 +85,7 @@ public class MenuCategoryDao {
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
                     int id = keys.getInt(1);
-                    return findById(id).orElseThrow(() -> new SQLException("Created category could not be loaded"));
+                    return findById(conn, id).orElseThrow(() -> new SQLException("Created category could not be loaded"));
                 }
             }
             throw new SQLException("Failed to retrieve generated category ID");

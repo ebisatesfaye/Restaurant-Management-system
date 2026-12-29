@@ -32,7 +32,12 @@ Authorization: Bearer <token>
 - `403 Forbidden` — Authenticated user lacks required role or attempted to modify another customer's reservation
 - `404 Not Found` — Resource or route does not exist
 - `405 Method Not Allowed` — Unsupported HTTP method for an existing endpoint
+- `409 Conflict` — Duplicate active reservation or duplicate review by the same user for the same restaurant
+- `429 Too Many Requests` — Rate limit exceeded on login or registration
 - `500 Internal Server Error` — Unexpected server or database error (never exposes credentials or stack traces)
+
+### Optional Pagination
+List endpoints (`GET /api/users`, `GET /api/restaurants`, `GET /api/reservations`, `GET /api/reviews`) accept optional `?page=1&limit=20` query parameters.
 
 ---
 
@@ -150,6 +155,31 @@ Returns the profile of the currently authenticated user.
 }
 ```
 
+### `PUT /api/auth/me`
+Updates the authenticated user's own profile (`fullName`). Active session metadata is refreshed immediately.
+
+- **Auth:** Any authenticated user
+- **Request Body:**
+```json
+{
+  "fullName": "Abebe B."
+}
+```
+- **Response (`200 OK`):** Updated `User` object without password.
+
+### `POST /api/auth/change-password`
+Changes the authenticated user's password after verifying `currentPassword`.
+
+- **Auth:** Any authenticated user
+- **Request Body:**
+```json
+{
+  "currentPassword": "Customer@123",
+  "newPassword": "NewPassword@123"
+}
+```
+- **Response (`200 OK`):** `{ "status": 200, "message": "Password updated successfully" }`
+
 ---
 
 ## 3. User Management Endpoints (Admin Only)
@@ -266,6 +296,12 @@ Deletes a restaurant and its cascading categories, items, reservations, and revi
 
 ## 5. Menu Management Endpoints
 
+### `GET /api/restaurants/{id}/menu`
+Returns the restaurant's complete menu (categories with nested `items` plus a flat `items` list) in a single call.
+- **Auth:** Public
+- **Path Parameter:** `id` (restaurant ID)
+- **Response (`200 OK`):** `{ "restaurantId": 1, "restaurantName": "...", "categories": [...], "items": [...] }`
+
 ### `GET /api/restaurants/{id}/categories`
 Lists all menu categories belonging to a restaurant.
 - **Auth:** Public
@@ -282,6 +318,11 @@ Lists all menu categories belonging to a restaurant.
   }
 ]
 ```
+
+### `GET /api/categories/{id}`
+Retrieves a single menu category.
+- **Auth:** Public
+- **Response (`200 OK`):** Single `MenuCategory` object.
 
 ### `POST /api/categories`
 Creates a new menu category.
@@ -333,6 +374,11 @@ Lists all menu items in a category.
   }
 ]
 ```
+
+### `GET /api/menu-items/{id}`
+Retrieves a single menu item.
+- **Auth:** Public
+- **Response (`200 OK`):** Single `MenuItem` object.
 
 ### `POST /api/menu-items`
 Creates a menu item under a category.
@@ -440,7 +486,7 @@ Deletes a reservation record (`CUSTOMER` can only delete their own; `ADMIN`/`MAN
 ## 7. Ratings & Reviews Endpoints
 
 ### `POST /api/reviews`
-Submits a rating (1–5) and written comment for a restaurant.
+Submits a rating (1–5) and written comment for a restaurant. Returns `409 Conflict` if the user has already reviewed this restaurant.
 - **Auth:** Any authenticated user
 - **Request Body:**
 ```json
@@ -463,6 +509,17 @@ Submits a rating (1–5) and written comment for a restaurant.
   "restaurantName": "Abyssinia Heritage Kitchen"
 }
 ```
+
+### `PUT /api/reviews/{id}`
+Updates an existing review (only the review's author may edit it).
+- **Auth:** Review author
+- **Request Body:** `{ "rating": 4, "comment": "Updated comment" }`
+- **Response (`200 OK`):** Updated `Review` object.
+
+### `DELETE /api/reviews/{id}`
+Deletes a review (review author, `ADMIN`, or `MANAGER`).
+- **Auth:** Review author or `ADMIN` / `MANAGER`
+- **Response (`200 OK`):** `{ "status": 200, "message": "Review deleted successfully" }`
 
 ### `GET /api/restaurants/{id}/reviews`
 Returns all reviews for a restaurant along with its calculated `averageRating` and `reviewCount`.

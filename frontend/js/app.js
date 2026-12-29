@@ -263,6 +263,10 @@ function initLoginPage() {
     const emailInput = document.getElementById("login-email");
     const passwordInput = document.getElementById("login-password");
 
+    if (getQueryParam("expired") === "1") {
+        showBanner("login-status", "info", "Your session has expired. Please sign in again.");
+    }
+
     document.querySelectorAll("[data-demo-email]").forEach(btn => {
         btn.addEventListener("click", () => {
             emailInput.value = btn.dataset.demoEmail;
@@ -379,17 +383,38 @@ async function initDashboardPage() {
     try {
         if (isManagerOrAdmin()) {
             adminStatsSection.classList.remove("hidden");
-            const stats = await ApiClient.getStatistics();
-            document.getElementById("stat-total-users").textContent = stats.totalUsers;
-            document.getElementById("stat-total-restaurants").textContent = stats.totalRestaurants;
-            document.getElementById("stat-total-reservations").textContent = stats.totalReservations;
-            document.getElementById("stat-pending-reservations").textContent = stats.pendingReservations;
-            document.getElementById("stat-confirmed-reservations").textContent = stats.confirmedReservations;
-            document.getElementById("stat-cancelled-reservations").textContent = stats.cancelledReservations;
+            await refreshAdminStats();
         } else {
             custSummarySection.classList.remove("hidden");
         }
 
+        await refreshRecentReservations();
+
+        setupProfilePanel();
+
+        if (isAdmin()) {
+            adminUsersSection.classList.remove("hidden");
+            setupAdminUsersPanel();
+        }
+
+        clearBanner("dashboard-status");
+    } catch (err) {
+        showBanner("dashboard-status", "error", err.message);
+    }
+
+    async function refreshAdminStats() {
+        const stats = await ApiClient.getStatistics();
+        document.getElementById("stat-total-users").textContent = stats.totalUsers;
+        document.getElementById("stat-total-restaurants").textContent = stats.totalRestaurants;
+        document.getElementById("stat-total-reservations").textContent = stats.totalReservations;
+        document.getElementById("stat-pending-reservations").textContent = stats.pendingReservations;
+        document.getElementById("stat-confirmed-reservations").textContent = stats.confirmedReservations;
+        document.getElementById("stat-cancelled-reservations").textContent = stats.cancelledReservations;
+        const reviewsEl = document.getElementById("stat-total-reviews");
+        if (reviewsEl) reviewsEl.textContent = stats.totalReviews ?? 0;
+    }
+
+    async function refreshRecentReservations() {
         const reservations = await ApiClient.getReservations();
         if (!isManagerOrAdmin()) {
             document.getElementById("cust-stat-total").textContent = reservations.length;
@@ -412,130 +437,180 @@ async function initDashboardPage() {
                 </tr>
             `).join("");
         }
-
-        if (isAdmin()) {
-            adminUsersSection.classList.remove("hidden");
-            setupAdminUsersPanel();
-        }
-
-        clearBanner("dashboard-status");
-    } catch (err) {
-        showBanner("dashboard-status", "error", err.message);
-    }
-}
-
-function setupAdminUsersPanel() {
-    const tbody = document.getElementById("users-tbody");
-    const form = document.getElementById("user-form");
-    const formTitle = document.getElementById("user-form-title");
-    const editIdInput = document.getElementById("user-edit-id");
-    const fullNameInput = document.getElementById("user-fullname");
-    const emailInput = document.getElementById("user-email");
-    const passwordGroup = document.getElementById("user-password-group");
-    const passwordInput = document.getElementById("user-password");
-    const roleSelect = document.getElementById("user-role");
-    const cancelBtn = document.getElementById("user-cancel-edit");
-
-    let cachedUsers = [];
-
-    function resetUserForm() {
-        editIdInput.value = "";
-        form.reset();
-        formTitle.textContent = "Create New User";
-        emailInput.disabled = false;
-        passwordGroup.classList.remove("hidden");
-        passwordInput.required = true;
-        cancelBtn.classList.add("hidden");
     }
 
-    async function loadUsers() {
-        try {
-            cachedUsers = await ApiClient.getUsers();
-            tbody.innerHTML = cachedUsers.map(u => `
-                <tr>
-                    <td>#${u.id}</td>
-                    <td>${escapeHtml(u.fullName)}</td>
-                    <td>${escapeHtml(u.email)}</td>
-                    <td><span class="badge badge-role">${escapeHtml(u.role)}</span></td>
-                    <td>${formatDateTime(u.createdAt)}</td>
-                    <td>
-                        <div class="table-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" data-edit-user="${u.id}">Edit</button>
-                            <button type="button" class="btn btn-danger btn-sm" data-delete-user="${u.id}">Delete</button>
-                        </div>
-                    </td>
-                </tr>
-            `).join("");
-        } catch (err) {
-            showBanner("dashboard-status", "error", err.message);
-        }
-    }
+    function setupProfilePanel() {
+        const profileForm = document.getElementById("profile-form");
+        const nameInput = document.getElementById("profile-fullname");
+        const emailInput = document.getElementById("profile-email");
+        const pwdForm = document.getElementById("change-password-form");
+        const currentPwdInput = document.getElementById("pwd-current");
+        const newPwdInput = document.getElementById("pwd-new");
+        const confirmPwdInput = document.getElementById("pwd-confirm");
 
-    tbody.addEventListener("click", async (e) => {
-        const editId = e.target.dataset.editUser;
-        const deleteId = e.target.dataset.deleteUser;
+        if (!profileForm || !pwdForm) return;
+        const current = getCurrentUser();
+        nameInput.value = current.fullName || "";
+        emailInput.value = current.email || "";
 
-        if (editId) {
-            const u = cachedUsers.find(item => String(item.id) === editId);
-            if (!u) return;
-            editIdInput.value = u.id;
-            fullNameInput.value = u.fullName;
-            emailInput.value = u.email;
-            emailInput.disabled = true;
-            passwordGroup.classList.add("hidden");
-            passwordInput.required = false;
-            roleSelect.value = u.role;
-            formTitle.textContent = "Update User #" + u.id;
-            cancelBtn.classList.remove("hidden");
-            fullNameInput.focus();
-        }
-
-        if (deleteId) {
-            if (!window.confirm("Are you sure you want to delete user #" + deleteId + "?")) return;
+        profileForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const fullName = nameInput.value.trim();
+            if (fullName.length < 2) {
+                showBanner("dashboard-status", "error", "Full name must be at least 2 characters.");
+                return;
+            }
             try {
-                await ApiClient.deleteUser(deleteId);
-                showBanner("dashboard-status", "success", "User deleted successfully.");
-                await loadUsers();
-                const stats = await ApiClient.getStatistics();
-                document.getElementById("stat-total-users").textContent = stats.totalUsers;
+                const updated = await ApiClient.updateProfile({ fullName });
+                ApiClient.setSession(ApiClient.getToken(), updated);
+                renderHeader("dashboard");
+                welcomeEl.innerHTML = `
+                    <h1>Welcome, ${escapeHtml(updated.fullName)}</h1>
+                    <p class="page-subtitle">Signed in as <strong>${escapeHtml(updated.email)}</strong> &bull; Role: <span class="badge badge-role">${escapeHtml(updated.role)}</span></p>
+                `;
+                showBanner("dashboard-status", "success", "Profile updated successfully.");
+                await refreshRecentReservations();
+            } catch (err) {
+                showBanner("dashboard-status", "error", err.message);
+            }
+        });
+
+        pwdForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const currentPassword = currentPwdInput.value;
+            const newPassword = newPwdInput.value;
+            const confirmPassword = confirmPwdInput.value;
+
+            if (newPassword.length < 6) {
+                showBanner("dashboard-status", "error", "New password must be at least 6 characters.");
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                showBanner("dashboard-status", "error", "New passwords do not match.");
+                return;
+            }
+            try {
+                await ApiClient.changePassword({ currentPassword, newPassword });
+                pwdForm.reset();
+                showBanner("dashboard-status", "success", "Password updated successfully.");
+            } catch (err) {
+                showBanner("dashboard-status", "error", err.message);
+            }
+        });
+    }
+
+    function setupAdminUsersPanel() {
+        const tbody = document.getElementById("users-tbody");
+        const form = document.getElementById("user-form");
+        const formTitle = document.getElementById("user-form-title");
+        const editIdInput = document.getElementById("user-edit-id");
+        const fullNameInput = document.getElementById("user-fullname");
+        const emailInput = document.getElementById("user-email");
+        const passwordGroup = document.getElementById("user-password-group");
+        const passwordInput = document.getElementById("user-password");
+        const roleSelect = document.getElementById("user-role");
+        const cancelBtn = document.getElementById("user-cancel-edit");
+
+        let cachedUsers = [];
+
+        function resetUserForm() {
+            editIdInput.value = "";
+            form.reset();
+            formTitle.textContent = "Create New User";
+            emailInput.disabled = false;
+            passwordGroup.classList.remove("hidden");
+            passwordInput.required = true;
+            cancelBtn.classList.add("hidden");
+        }
+
+        async function loadUsers() {
+            try {
+                cachedUsers = await ApiClient.getUsers();
+                tbody.innerHTML = cachedUsers.map(u => `
+                    <tr>
+                        <td>#${u.id}</td>
+                        <td>${escapeHtml(u.fullName)}</td>
+                        <td>${escapeHtml(u.email)}</td>
+                        <td><span class="badge badge-role">${escapeHtml(u.role)}</span></td>
+                        <td>${formatDateTime(u.createdAt)}</td>
+                        <td>
+                            <div class="table-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" data-edit-user="${u.id}">Edit</button>
+                                <button type="button" class="btn btn-danger btn-sm" data-delete-user="${u.id}">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join("");
             } catch (err) {
                 showBanner("dashboard-status", "error", err.message);
             }
         }
-    });
 
-    cancelBtn.addEventListener("click", resetUserForm);
+        tbody.addEventListener("click", async (e) => {
+            const editId = e.target.dataset.editUser;
+            const deleteId = e.target.dataset.deleteUser;
 
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const editId = editIdInput.value;
-        const fullName = fullNameInput.value.trim();
-        const email = emailInput.value.trim();
-        const password = passwordInput.value;
-        const role = roleSelect.value;
-
-        try {
             if (editId) {
-                await ApiClient.updateUser(editId, { fullName, role });
-                showBanner("dashboard-status", "success", "User updated successfully.");
-            } else {
-                if (password.length < 6) {
-                    showBanner("dashboard-status", "error", "Password must be at least 6 characters.");
-                    return;
-                }
-                await ApiClient.createUser({ fullName, email, password, role });
-                showBanner("dashboard-status", "success", "User created successfully.");
+                const u = cachedUsers.find(item => String(item.id) === editId);
+                if (!u) return;
+                editIdInput.value = u.id;
+                fullNameInput.value = u.fullName;
+                emailInput.value = u.email;
+                emailInput.disabled = true;
+                passwordGroup.classList.add("hidden");
+                passwordInput.required = false;
+                roleSelect.value = u.role;
+                formTitle.textContent = "Update User #" + u.id;
+                cancelBtn.classList.remove("hidden");
+                fullNameInput.focus();
             }
-            resetUserForm();
-            await loadUsers();
-            const stats = await ApiClient.getStatistics();
-            document.getElementById("stat-total-users").textContent = stats.totalUsers;
-        } catch (err) {
-            showBanner("dashboard-status", "error", err.message);
-        }
-    });
 
-    loadUsers();
+            if (deleteId) {
+                if (!window.confirm("Are you sure you want to delete user #" + deleteId + "?")) return;
+                try {
+                    await ApiClient.deleteUser(deleteId);
+                    showBanner("dashboard-status", "success", "User deleted successfully.");
+                    await loadUsers();
+                    await refreshAdminStats();
+                    await refreshRecentReservations();
+                } catch (err) {
+                    showBanner("dashboard-status", "error", err.message);
+                }
+            }
+        });
+
+        cancelBtn.addEventListener("click", resetUserForm);
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const editId = editIdInput.value;
+            const fullName = fullNameInput.value.trim();
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+            const role = roleSelect.value;
+
+            try {
+                if (editId) {
+                    await ApiClient.updateUser(editId, { fullName, role });
+                    showBanner("dashboard-status", "success", "User updated successfully.");
+                } else {
+                    if (password.length < 6) {
+                        showBanner("dashboard-status", "error", "Password must be at least 6 characters.");
+                        return;
+                    }
+                    await ApiClient.createUser({ fullName, email, password, role });
+                    showBanner("dashboard-status", "success", "User created successfully.");
+                }
+                resetUserForm();
+                await loadUsers();
+                await refreshAdminStats();
+            } catch (err) {
+                showBanner("dashboard-status", "error", err.message);
+            }
+        });
+
+        loadUsers();
+    }
 }
 
 /* ---------------- 5. Restaurants Page (restaurants.html) ---------------- */
@@ -840,8 +915,8 @@ function initMenuPage() {
 
         try {
             if (!selectedCat || selectedCat === "ALL") {
-                const lists = await Promise.all(categories.map(c => ApiClient.getMenuItems(c.id)));
-                currentItems = lists.flat();
+                const menu = await ApiClient.getRestaurantMenu(restSelect.value);
+                currentItems = menu.items || [];
             } else {
                 currentItems = await ApiClient.getMenuItems(selectedCat);
             }
@@ -1134,8 +1209,10 @@ function initReservationsPage() {
 
             tbody.innerHTML = list.map(r => {
                 const actionButtons = [];
+                const resDateTime = new Date(`${r.reservationDate}T${r.reservationTime}`);
+                const isPast = !Number.isNaN(resDateTime.getTime()) && resDateTime < new Date();
                 if (canManage) {
-                    if (r.status !== "CONFIRMED") {
+                    if (r.status === "PENDING") {
                         actionButtons.push(`<button type="button" class="btn btn-success btn-sm" data-res-status="${r.id}" data-status="CONFIRMED">Confirm</button>`);
                     }
                     if (r.status !== "CANCELLED") {
@@ -1143,10 +1220,12 @@ function initReservationsPage() {
                     }
                     actionButtons.push(`<button type="button" class="btn btn-danger btn-sm" data-res-delete="${r.id}">Delete</button>`);
                 } else {
-                    if (r.status !== "CANCELLED") {
+                    if (r.status !== "CANCELLED" && !isPast) {
                         actionButtons.push(`<button type="button" class="btn btn-danger btn-sm" data-res-status="${r.id}" data-status="CANCELLED">Cancel</button>`);
-                    } else {
+                    } else if (r.status === "CANCELLED") {
                         actionButtons.push(`<span class="helper-text">Cancelled</span>`);
+                    } else {
+                        actionButtons.push(`<span class="helper-text">Completed</span>`);
                     }
                 }
 
@@ -1252,8 +1331,21 @@ function initReviewsPage() {
 
     const reviewAuthPrompt = document.getElementById("review-auth-prompt");
     const reviewForm = document.getElementById("review-form");
+    const editIdInput = document.getElementById("rev-edit-id");
     const ratingSelect = document.getElementById("rev-rating");
     const commentInput = document.getElementById("rev-comment");
+    const submitBtn = document.getElementById("rev-submit-btn");
+    const cancelEditBtn = document.getElementById("rev-cancel-edit");
+
+    let cachedReviews = [];
+
+    function resetReviewForm() {
+        editIdInput.value = "";
+        ratingSelect.value = "5";
+        commentInput.value = "";
+        if (submitBtn) submitBtn.textContent = "Submit Review";
+        if (cancelEditBtn) cancelEditBtn.classList.add("hidden");
+    }
 
     if (isLoggedIn()) {
         reviewForm.classList.remove("hidden");
@@ -1298,32 +1390,81 @@ function initReviewsPage() {
             starsEl.textContent = renderStars(data.averageRating);
             countEl.textContent = (data.reviewCount || 0) + " review(s)";
 
-            const reviews = data.reviews || [];
-            if (!reviews.length) {
-                reviewsTbody.innerHTML = `<tr><td colspan="4" class="empty-state">No reviews yet for this restaurant. Be the first to review!</td></tr>`;
+            cachedReviews = data.reviews || [];
+            if (!cachedReviews.length) {
+                reviewsTbody.innerHTML = `<tr><td colspan="5" class="empty-state">No reviews yet for this restaurant. Be the first to review!</td></tr>`;
                 return;
             }
 
-            reviewsTbody.innerHTML = reviews.map(rv => `
-                <tr>
-                    <td><strong>${escapeHtml(rv.userName)}</strong></td>
-                    <td><span class="rating-stars">${renderStars(rv.rating)}</span> (${rv.rating}/5)</td>
-                    <td>${escapeHtml(rv.comment)}</td>
-                    <td>${formatDateTime(rv.createdAt)}</td>
-                </tr>
-            `).join("");
+            const currentUser = getCurrentUser();
+            const staff = isManagerOrAdmin();
+
+            reviewsTbody.innerHTML = cachedReviews.map(rv => {
+                const isOwner = currentUser && rv.userId === currentUser.id;
+                const actions = [];
+                if (isOwner) {
+                    actions.push(`<button type="button" class="btn btn-secondary btn-sm" data-edit-review="${rv.id}">Edit</button>`);
+                }
+                if (isOwner || staff) {
+                    actions.push(`<button type="button" class="btn btn-danger btn-sm" data-delete-review="${rv.id}">Delete</button>`);
+                }
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(rv.userName)}</strong></td>
+                        <td><span class="rating-stars">${renderStars(rv.rating)}</span> (${rv.rating}/5)</td>
+                        <td>${escapeHtml(rv.comment)}</td>
+                        <td>${formatDateTime(rv.createdAt)}</td>
+                        <td>${actions.length ? `<div class="table-actions">${actions.join("")}</div>` : `<span class="helper-text">-</span>`}</td>
+                    </tr>
+                `;
+            }).join("");
         } catch (err) {
             showBanner("reviews-status", "error", err.message);
         }
     }
 
-    restSelect.addEventListener("change", loadReviews);
+    restSelect.addEventListener("change", () => {
+        resetReviewForm();
+        loadReviews();
+    });
 
     if (isLoggedIn()) {
+        cancelEditBtn.addEventListener("click", resetReviewForm);
+
+        reviewsTbody.addEventListener("click", async (e) => {
+            const editId = e.target.dataset.editReview;
+            const deleteId = e.target.dataset.deleteReview;
+
+            if (editId) {
+                const rv = cachedReviews.find(item => String(item.id) === editId);
+                if (!rv) return;
+                editIdInput.value = rv.id;
+                ratingSelect.value = String(rv.rating);
+                commentInput.value = rv.comment || "";
+                submitBtn.textContent = "Update Review";
+                cancelEditBtn.classList.remove("hidden");
+                commentInput.focus();
+                return;
+            }
+
+            if (deleteId) {
+                if (!window.confirm("Delete review #" + deleteId + "?")) return;
+                try {
+                    await ApiClient.deleteReview(deleteId);
+                    if (editIdInput.value === deleteId) resetReviewForm();
+                    showBanner("reviews-status", "success", "Review deleted successfully.");
+                    await loadReviews();
+                } catch (err) {
+                    showBanner("reviews-status", "error", err.message);
+                }
+            }
+        });
+
         reviewForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             clearBanner("reviews-status");
 
+            const editId = editIdInput.value;
             const restaurantId = Number(restSelect.value);
             const rating = Number(ratingSelect.value);
             const comment = commentInput.value.trim();
@@ -1338,10 +1479,14 @@ function initReviewsPage() {
             }
 
             try {
-                await ApiClient.createReview({ restaurantId, rating, comment });
-                commentInput.value = "";
-                ratingSelect.value = "5";
-                showBanner("reviews-status", "success", "Thank you! Your review has been published.");
+                if (editId) {
+                    await ApiClient.updateReview(editId, { rating, comment });
+                    showBanner("reviews-status", "success", "Your review has been updated.");
+                } else {
+                    await ApiClient.createReview({ restaurantId, rating, comment });
+                    showBanner("reviews-status", "success", "Thank you! Your review has been published.");
+                }
+                resetReviewForm();
                 await loadReviews();
             } catch (err) {
                 showBanner("reviews-status", "error", err.message);
