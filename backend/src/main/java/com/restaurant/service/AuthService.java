@@ -82,11 +82,51 @@ public class AuthService {
     }
 
     public User updateProfile(AuthContext authContext, String rawFullName) throws SQLException {
+        User existing = userDao.findById(authContext.getUserId())
+                .orElseThrow(() -> ApiException.notFound("User account not found"));
+        return updateProfile(authContext, rawFullName, existing.getPhone(), existing.getAddress(), existing.getBio());
+    }
+
+    public User updateProfile(
+            AuthContext authContext,
+            String rawFullName,
+            String rawPhone,
+            String rawAddress,
+            String rawBio) throws SQLException {
         String fullName = ValidationUtil.requireNonBlank(rawFullName, "Full name", 120);
-        if (!userDao.updateProfile(authContext.getUserId(), fullName)) {
+        String phone = normalizeOptionalPhone(rawPhone);
+        String address = normalizeOptional(rawAddress, "Address", 255);
+        String bio = normalizeOptional(rawBio, "Bio", 1000);
+
+        if (!userDao.updateProfile(authContext.getUserId(), fullName, phone, address, bio)) {
             throw ApiException.notFound("User account not found");
         }
         User updated = userDao.findById(authContext.getUserId())
+                .orElseThrow(() -> ApiException.notFound("User account not found"));
+        TokenManager.updateUserSessions(updated);
+        return updated.withoutPassword();
+    }
+
+    public User changeEmail(AuthContext authContext, String rawNewEmail, String currentPassword) throws SQLException {
+        if (currentPassword == null || currentPassword.isEmpty()) {
+            throw ApiException.badRequest("Current password is required to change your email");
+        }
+        String newEmail = ValidationUtil.validateEmail(rawNewEmail);
+
+        User user = userDao.findById(authContext.getUserId())
+                .orElseThrow(() -> ApiException.notFound("User account not found"));
+        if (!PasswordUtil.verifyPassword(currentPassword, user.getPassword())) {
+            throw ApiException.unauthorized("Current password is incorrect");
+        }
+        if (user.getEmail().equalsIgnoreCase(newEmail)) {
+            throw ApiException.badRequest("New email must be different from your current email");
+        }
+        if (userDao.findByEmail(newEmail).isPresent()) {
+            throw ApiException.conflict("Another account is already using this email address");
+        }
+
+        userDao.updateEmail(user.getId(), newEmail);
+        User updated = userDao.findById(user.getId())
                 .orElseThrow(() -> ApiException.notFound("User account not found"));
         TokenManager.updateUserSessions(updated);
         return updated.withoutPassword();
@@ -108,5 +148,47 @@ public class AuthService {
         }
 
         userDao.updatePassword(user.getId(), PasswordUtil.hashPassword(validatedNew));
+        // Revoke other active sessions for this user while keeping the current session alive.
+        TokenManager.revokeUserTokensExcept(user.getId(), authContext.getToken());
+    }
+
+    public Map<String, Object> getProfileSummary(AuthContext authContext) throws SQLException {
+        User user = userDao.findById(authContext.getUserId())
+                .orElseThrow(() -> ApiException.notFound("User account not found"));
+        Map<String, Object> summary = new LinkedHashMap<>(userDao.getActivitySummary(user.getId()));
+        summary.put("userId", user.getId());
+        summary.put("role", user.getRole());
+        summary.put("createdAt", user.getCreatedAt());
+        return summary;
+    }
+
+    public void deleteOwnAccount(AuthContext authContext, String currentPassword) throws SQLException {
+        if (currentPassword == null || currentPassword.isEmpty()) {
+            throw ApiException.badRequest("Current password is required to delete your account");
+        }
+        User user = userDao.findById(authContext.getUserId())
+                .orElseThrow(() -> ApiException.notFound("User account not found"));
+        if (!PasswordUtil.verifyPassword(currentPassword, user.getPassword())) {
+            throw ApiException.unauthorized("Current password is incorrect");
+        }
+        if ("ADMIN".equals(user.getRole()) && userDao.countByRole("ADMIN") <= 1) {
+            throw ApiException.badRequest("Cannot delete the last remaining administrator account");
+        }
+        if (!userDao.deleteById(user.getId())) {
+            throw ApiException.notFound("User account not found");
+        }
+        TokenManager.revokeUserTokens(user.getId());
+    }
+
+    private String normalizeOptionalPhone(String rawPhone) {
+        if (rawPhone == null || rawPhone.trim().isEmpty()) {
+            return null;
+        }
+        return ValidationUtil.validatePhone(rawPhone);
+    }
+
+    private String normalizeOptional(String value, String fieldName, int maxLength) {
+        String text = ValidationUtil.optionalText(value, fieldName, maxLength);
+        return text.isEmpty() ? null : text;
     }
 }

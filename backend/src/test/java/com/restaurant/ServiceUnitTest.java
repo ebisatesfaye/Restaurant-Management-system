@@ -51,28 +51,69 @@ class ServiceUnitTest {
     }
 
     @Test
-    void authProfileUpdateAndPasswordChangeWork() throws Exception {
+    void authProfileUpdateEmailPasswordAndDeleteWork() throws Exception {
         FakeUserDao userDao = new FakeUserDao();
         AuthService authService = new AuthService(userDao);
 
         Map<String, Object> reg = authService.register("Hana Tadesse", "hana@example.com", "OldPass@123");
-        String token = (String) reg.get("token");
-        AuthContext ctx = TokenManager.validateToken(token);
+        String token1 = (String) reg.get("token");
+        String token2 = (String) authService.login("hana@example.com", "OldPass@123").get("token");
+        AuthContext ctx1 = TokenManager.validateToken(token1);
 
-        User updated = authService.updateProfile(ctx, "Hana T.");
+        User updated = authService.updateProfile(ctx1, "Hana T.", "+251-91-555-1234", "Bole, Addis Ababa", "Vegan");
         assertEquals("Hana T.", updated.getFullName());
-        assertEquals("Hana T.", TokenManager.validateToken(token).getFullName());
+        assertEquals("+251-91-555-1234", updated.getPhone());
+        assertEquals("Bole, Addis Ababa", updated.getAddress());
+        assertEquals("Vegan", updated.getBio());
+        assertEquals("Hana T.", TokenManager.validateToken(token1).getFullName());
 
+        // Email change validation
+        userDao.seed("Other User", "taken@example.com", "Pass@123", "CUSTOMER");
+        assertEquals(401, assertThrows(ApiException.class,
+                () -> authService.changeEmail(ctx1, "new@example.com", "WrongPass")).getStatusCode());
+        assertEquals(409, assertThrows(ApiException.class,
+                () -> authService.changeEmail(ctx1, "taken@example.com", "OldPass@123")).getStatusCode());
+        User emailUpdated = authService.changeEmail(ctx1, "hana.new@example.com", "OldPass@123");
+        assertEquals("hana.new@example.com", emailUpdated.getEmail());
+        assertEquals("hana.new@example.com", TokenManager.validateToken(token1).getEmail());
+
+        // Password change validation + revokes other active sessions
         ApiException wrongPwd = assertThrows(ApiException.class,
-                () -> authService.changePassword(ctx, "WrongPass", "NewPass@456"));
+                () -> authService.changePassword(ctx1, "WrongPass", "NewPass@456"));
         assertEquals(401, wrongPwd.getStatusCode());
 
         ApiException samePwd = assertThrows(ApiException.class,
-                () -> authService.changePassword(ctx, "OldPass@123", "OldPass@123"));
+                () -> authService.changePassword(ctx1, "OldPass@123", "OldPass@123"));
         assertEquals(400, samePwd.getStatusCode());
 
-        authService.changePassword(ctx, "OldPass@123", "NewPass@456");
-        assertNotNull(authService.login("hana@example.com", "NewPass@456").get("token"));
+        authService.changePassword(ctx1, "OldPass@123", "NewPass@456");
+        assertNotNull(authService.login("hana.new@example.com", "NewPass@456").get("token"));
+        assertEquals(ctx1.getUserId(), TokenManager.validateToken(token1).getUserId());
+        assertEquals(401, assertThrows(ApiException.class, () -> TokenManager.validateToken(token2)).getStatusCode());
+
+        // Activity summary
+        Map<String, Object> summary = authService.getProfileSummary(ctx1);
+        assertEquals(ctx1.getUserId(), summary.get("userId"));
+        assertEquals("CUSTOMER", summary.get("role"));
+
+        // Self-delete account requires valid password and revokes sessions
+        assertEquals(401, assertThrows(ApiException.class,
+                () -> authService.deleteOwnAccount(ctx1, "OldPass@123")).getStatusCode());
+        authService.deleteOwnAccount(ctx1, "NewPass@456");
+        assertEquals(401, assertThrows(ApiException.class, () -> TokenManager.validateToken(token1)).getStatusCode());
+    }
+
+    @Test
+    void lastAdminCannotSelfDelete() throws Exception {
+        FakeUserDao userDao = new FakeUserDao();
+        User admin = userDao.seed("Admin", "admin@example.com", "Admin@123", "ADMIN");
+        AuthService authService = new AuthService(userDao);
+        AuthContext adminCtx = new AuthContext("tok", admin.getId(), admin.getFullName(),
+                admin.getEmail(), "ADMIN", Instant.now().plusSeconds(3600));
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> authService.deleteOwnAccount(adminCtx, "Admin@123"));
+        assertEquals(400, ex.getStatusCode());
     }
 
     @Test
@@ -251,6 +292,36 @@ class ServiceUnitTest {
             if (u == null) return false;
             u.setFullName(fullName);
             return true;
+        }
+
+        @Override
+        public boolean updateProfile(int id, String fullName, String phone, String address, String bio) {
+            User u = store.get(id);
+            if (u == null) return false;
+            u.setFullName(fullName);
+            u.setPhone(phone);
+            u.setAddress(address);
+            u.setBio(bio);
+            return true;
+        }
+
+        @Override
+        public boolean updateEmail(int id, String email) {
+            User u = store.get(id);
+            if (u == null) return false;
+            u.setEmail(email);
+            return true;
+        }
+
+        @Override
+        public Map<String, Object> getActivitySummary(int userId) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("totalReservations", 0);
+            m.put("pendingReservations", 0);
+            m.put("confirmedReservations", 0);
+            m.put("cancelledReservations", 0);
+            m.put("totalReviews", 0);
+            return m;
         }
 
         @Override

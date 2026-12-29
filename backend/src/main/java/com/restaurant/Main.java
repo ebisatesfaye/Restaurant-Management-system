@@ -1,6 +1,7 @@
 package com.restaurant;
 
 import com.restaurant.config.DatabaseConfig;
+import com.restaurant.config.SchemaMigrator;
 import com.restaurant.controller.AuthController;
 import com.restaurant.controller.BaseController;
 import com.restaurant.controller.MenuController;
@@ -84,6 +85,9 @@ public class Main {
         server.setExecutor(Executors.newFixedThreadPool(16));
 
         boolean dbOk = DatabaseConfig.testConnection();
+        if (dbOk) {
+            SchemaMigrator.ensureUserProfileColumns();
+        }
         System.out.println("====================================================");
         System.out.println(" Restaurant Management System REST API (Group 3)");
         System.out.println(" Listening on: http://localhost:" + port);
@@ -115,6 +119,8 @@ public class Main {
                         "/api/auth/login",
                         "/api/auth/logout",
                         "/api/auth/me",
+                        "/api/auth/me/summary",
+                        "/api/auth/change-email",
                         "/api/auth/change-password",
                         "/api/users",
                         "/api/restaurants",

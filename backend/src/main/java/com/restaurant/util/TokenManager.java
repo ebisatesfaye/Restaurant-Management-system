@@ -71,6 +71,11 @@ public final class TokenManager {
         ACTIVE_SESSIONS.entrySet().removeIf(entry -> entry.getValue().getUserId() == userId);
     }
 
+    public static void revokeUserTokensExcept(int userId, String keepToken) {
+        ACTIVE_SESSIONS.entrySet().removeIf(entry ->
+                entry.getValue().getUserId() == userId && !entry.getKey().equals(keepToken));
+    }
+
     public static void updateUserSessions(User user) {
         ACTIVE_SESSIONS.replaceAll((token, existing) -> {
             if (existing.getUserId() == user.getId()) {

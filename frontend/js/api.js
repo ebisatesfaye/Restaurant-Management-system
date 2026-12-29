@@ -68,8 +68,13 @@ const ApiClient = (() => {
         }
 
         if (!response.ok) {
+            const method = (options.method || "GET").toUpperCase();
             const isAuthCredentialCheck =
-                path === "/auth/login" || path === "/auth/register" || path === "/auth/change-password";
+                path === "/auth/login"
+                || path === "/auth/register"
+                || path === "/auth/change-password"
+                || path === "/auth/change-email"
+                || (path === "/auth/me" && method === "DELETE");
             if (response.status === 401 && !isAuthCredentialCheck) {
                 clearSession();
                 const currentPage = window.location.pathname.split("/").pop() || "dashboard.html";
@@ -99,8 +104,11 @@ const ApiClient = (() => {
         login: (payload) => request("/auth/login", { method: "POST", body: payload }),
         logout: () => request("/auth/logout", { method: "POST" }),
         getMe: () => request("/auth/me"),
+        getProfileSummary: () => request("/auth/me/summary"),
         updateProfile: (payload) => request("/auth/me", { method: "PUT", body: payload }),
+        changeEmail: (payload) => request("/auth/change-email", { method: "POST", body: payload }),
         changePassword: (payload) => request("/auth/change-password", { method: "POST", body: payload }),
+        deleteMyAccount: (payload) => request("/auth/me", { method: "DELETE", body: payload }),
 
         // Users (ADMIN)
         getUsers: () => request("/users"),

@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
         login: initLoginPage,
         register: initRegisterPage,
         dashboard: initDashboardPage,
+        profile: initProfilePage,
         restaurants: initRestaurantsPage,
         menu: initMenuPage,
         reservations: initReservationsPage,
@@ -111,6 +112,7 @@ function renderHeader(activePage) {
 
     if (user) {
         navItems.push({ key: "dashboard", href: "dashboard.html", label: "Dashboard" });
+        navItems.push({ key: "profile", href: "profile.html", label: "Profile" });
     }
 
     const linksHtml = navItems
@@ -390,8 +392,6 @@ async function initDashboardPage() {
 
         await refreshRecentReservations();
 
-        setupProfilePanel();
-
         if (isAdmin()) {
             adminUsersSection.classList.remove("hidden");
             setupAdminUsersPanel();
@@ -437,66 +437,6 @@ async function initDashboardPage() {
                 </tr>
             `).join("");
         }
-    }
-
-    function setupProfilePanel() {
-        const profileForm = document.getElementById("profile-form");
-        const nameInput = document.getElementById("profile-fullname");
-        const emailInput = document.getElementById("profile-email");
-        const pwdForm = document.getElementById("change-password-form");
-        const currentPwdInput = document.getElementById("pwd-current");
-        const newPwdInput = document.getElementById("pwd-new");
-        const confirmPwdInput = document.getElementById("pwd-confirm");
-
-        if (!profileForm || !pwdForm) return;
-        const current = getCurrentUser();
-        nameInput.value = current.fullName || "";
-        emailInput.value = current.email || "";
-
-        profileForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const fullName = nameInput.value.trim();
-            if (fullName.length < 2) {
-                showBanner("dashboard-status", "error", "Full name must be at least 2 characters.");
-                return;
-            }
-            try {
-                const updated = await ApiClient.updateProfile({ fullName });
-                ApiClient.setSession(ApiClient.getToken(), updated);
-                renderHeader("dashboard");
-                welcomeEl.innerHTML = `
-                    <h1>Welcome, ${escapeHtml(updated.fullName)}</h1>
-                    <p class="page-subtitle">Signed in as <strong>${escapeHtml(updated.email)}</strong> &bull; Role: <span class="badge badge-role">${escapeHtml(updated.role)}</span></p>
-                `;
-                showBanner("dashboard-status", "success", "Profile updated successfully.");
-                await refreshRecentReservations();
-            } catch (err) {
-                showBanner("dashboard-status", "error", err.message);
-            }
-        });
-
-        pwdForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const currentPassword = currentPwdInput.value;
-            const newPassword = newPwdInput.value;
-            const confirmPassword = confirmPwdInput.value;
-
-            if (newPassword.length < 6) {
-                showBanner("dashboard-status", "error", "New password must be at least 6 characters.");
-                return;
-            }
-            if (newPassword !== confirmPassword) {
-                showBanner("dashboard-status", "error", "New passwords do not match.");
-                return;
-            }
-            try {
-                await ApiClient.changePassword({ currentPassword, newPassword });
-                pwdForm.reset();
-                showBanner("dashboard-status", "success", "Password updated successfully.");
-            } catch (err) {
-                showBanner("dashboard-status", "error", err.message);
-            }
-        });
     }
 
     function setupAdminUsersPanel() {
@@ -611,6 +551,159 @@ async function initDashboardPage() {
 
         loadUsers();
     }
+}
+
+/* ---------------- 4b. User Profile Management (profile.html) ---------------- */
+
+async function initProfilePage() {
+    if (!isLoggedIn()) {
+        window.location.href = "login.html?redirect=profile.html";
+        return;
+    }
+
+    const headingEl = document.getElementById("profile-heading");
+    const memberSinceEl = document.getElementById("profile-member-since");
+    const detailsForm = document.getElementById("profile-details-form");
+    const fullNameInput = document.getElementById("prof-fullname");
+    const phoneInput = document.getElementById("prof-phone");
+    const addressInput = document.getElementById("prof-address");
+    const currentEmailInput = document.getElementById("prof-current-email");
+    const bioInput = document.getElementById("prof-bio");
+
+    const emailForm = document.getElementById("profile-email-form");
+    const newEmailInput = document.getElementById("prof-new-email");
+    const emailPwdInput = document.getElementById("prof-email-password");
+
+    const pwdForm = document.getElementById("profile-password-form");
+    const currentPwdInput = document.getElementById("prof-pwd-current");
+    const newPwdInput = document.getElementById("prof-pwd-new");
+    const confirmPwdInput = document.getElementById("prof-pwd-confirm");
+
+    const deleteForm = document.getElementById("profile-delete-form");
+    const deletePwdInput = document.getElementById("prof-delete-password");
+
+    function renderProfileFields(user) {
+        headingEl.innerHTML = `
+            <h1>${escapeHtml(user.fullName)}</h1>
+            <p class="page-subtitle">
+                ${escapeHtml(user.email)} &bull; <span class="badge badge-role">${escapeHtml(user.role)}</span>
+            </p>
+        `;
+        fullNameInput.value = user.fullName || "";
+        phoneInput.value = user.phone || "";
+        addressInput.value = user.address || "";
+        currentEmailInput.value = user.email || "";
+        bioInput.value = user.bio || "";
+        memberSinceEl.textContent = user.createdAt ? "Member since " + formatDateTime(user.createdAt) : "";
+    }
+
+    showLoading("profile-status", "Loading your profile...");
+    try {
+        const [me, summary] = await Promise.all([
+            ApiClient.getMe(),
+            ApiClient.getProfileSummary()
+        ]);
+        ApiClient.setSession(ApiClient.getToken(), me);
+        renderHeader("profile");
+        renderProfileFields(me);
+
+        document.getElementById("prof-stat-role").textContent = summary.role || me.role;
+        document.getElementById("prof-stat-total-res").textContent = summary.totalReservations ?? 0;
+        document.getElementById("prof-stat-confirmed-res").textContent = summary.confirmedReservations ?? 0;
+        document.getElementById("prof-stat-pending-res").textContent = summary.pendingReservations ?? 0;
+        document.getElementById("prof-stat-reviews").textContent = summary.totalReviews ?? 0;
+        clearBanner("profile-status");
+    } catch (err) {
+        showBanner("profile-status", "error", err.message);
+    }
+
+    detailsForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearBanner("profile-status");
+
+        const fullName = fullNameInput.value.trim();
+        const phone = phoneInput.value.trim();
+        const address = addressInput.value.trim();
+        const bio = bioInput.value.trim();
+
+        if (fullName.length < 2) {
+            showBanner("profile-status", "error", "Full name must be at least 2 characters.");
+            return;
+        }
+
+        try {
+            const updated = await ApiClient.updateProfile({ fullName, phone, address, bio });
+            ApiClient.setSession(ApiClient.getToken(), updated);
+            renderHeader("profile");
+            renderProfileFields(updated);
+            showBanner("profile-status", "success", "Profile details saved successfully.");
+        } catch (err) {
+            showBanner("profile-status", "error", err.message);
+        }
+    });
+
+    emailForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearBanner("profile-status");
+
+        const newEmail = newEmailInput.value.trim();
+        const currentPassword = emailPwdInput.value;
+
+        try {
+            const updated = await ApiClient.changeEmail({ newEmail, currentPassword });
+            ApiClient.setSession(ApiClient.getToken(), updated);
+            renderHeader("profile");
+            renderProfileFields(updated);
+            emailForm.reset();
+            showBanner("profile-status", "success", "Email address updated successfully.");
+        } catch (err) {
+            showBanner("profile-status", "error", err.message);
+        }
+    });
+
+    pwdForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearBanner("profile-status");
+
+        const currentPassword = currentPwdInput.value;
+        const newPassword = newPwdInput.value;
+        const confirmPassword = confirmPwdInput.value;
+
+        if (newPassword.length < 6) {
+            showBanner("profile-status", "error", "New password must be at least 6 characters.");
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            showBanner("profile-status", "error", "New passwords do not match.");
+            return;
+        }
+
+        try {
+            await ApiClient.changePassword({ currentPassword, newPassword });
+            pwdForm.reset();
+            showBanner("profile-status", "success", "Password updated. Other active sessions have been signed out.");
+        } catch (err) {
+            showBanner("profile-status", "error", err.message);
+        }
+    });
+
+    deleteForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearBanner("profile-status");
+
+        const currentPassword = deletePwdInput.value;
+        if (!window.confirm("Are you sure you want to permanently delete your account, reservations, and reviews?")) {
+            return;
+        }
+
+        try {
+            await ApiClient.deleteMyAccount({ currentPassword });
+            ApiClient.clearSession();
+            window.location.href = "index.html";
+        } catch (err) {
+            showBanner("profile-status", "error", err.message);
+        }
+    });
 }
 
 /* ---------------- 5. Restaurants Page (restaurants.html) ---------------- */

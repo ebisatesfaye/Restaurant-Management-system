@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - RestaurantHub</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="profile">
+    <header id="app-header" class="site-header"></header>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div id="profile-heading">
+                <h1>My Profile</h1>
+                <p class="page-subtitle">Manage your personal details, email address, password, and account.</p>
+            </div>
+            <div class="toolbar-group">
+                <a href="dashboard.html" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+                <a href="reservations.html" class="btn btn-primary btn-sm">My Reservations</a>
+            </div>
+        </div>
+
+        <div id="profile-status" class="alert hidden"></div>
+
+        <!-- Account Summary -->
+        <section class="stats-grid" id="profile-stats-section">
+            <div class="stat-card">
+                <div class="stat-label">Account Role</div>
+                <div class="stat-value" id="prof-stat-role" style="font-size:1.35rem;">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Reservations</div>
+                <div class="stat-value" id="prof-stat-total-res">0</div>
+            </div>
+            <div class="stat-card stat-confirmed">
+                <div class="stat-label">Confirmed Bookings</div>
+                <div class="stat-value" id="prof-stat-confirmed-res">0</div>
+            </div>
+            <div class="stat-card stat-pending">
+                <div class="stat-label">Pending Bookings</div>
+                <div class="stat-value" id="prof-stat-pending-res">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Reviews Written</div>
+                <div class="stat-value" id="prof-stat-reviews">0</div>
+            </div>
+        </section>
+
+        <!-- Personal Details -->
+        <section class="card">
+            <div class="card-header">
+                <h2>Personal Information</h2>
+                <span class="helper-text" id="profile-member-since"></span>
+            </div>
+            <form id="profile-details-form">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="prof-fullname">Full Name *</label>
+                        <input type="text" id="prof-fullname" required minlength="2" maxlength="120" placeholder="Your full name">
+                    </div>
+                    <div class="form-group">
+                        <label for="prof-phone">Phone Number</label>
+                        <input type="text" id="prof-phone" maxlength="40" placeholder="e.g. +251-91-123-4567">
+                    </div>
+                    <div class="form-group">
+                        <label for="prof-address">Address</label>
+                        <input type="text" id="prof-address" maxlength="255" placeholder="Street, city, country">
+                    </div>
+                    <div class="form-group">
+                        <label for="prof-current-email">Current Email (read-only here)</label>
+                        <input type="email" id="prof-current-email" disabled>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="prof-bio">Bio / Dining Preferences</label>
+                    <textarea id="prof-bio" maxlength="1000" placeholder="Dietary preferences, allergies, or professional details..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Save Profile Details</button>
+                </div>
+            </form>
+        </section>
+
+        <div class="grid-2">
+            <!-- Change Email -->
+            <section class="card">
+                <div class="card-header">
+                    <h2>Change Email Address</h2>
+                </div>
+                <form id="profile-email-form">
+                    <div class="form-group">
+                        <label for="prof-new-email">New Email Address *</label>
+                        <input type="email" id="prof-new-email" required maxlength="160" placeholder="new-email@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="prof-email-password">Current Password *</label>
+                        <input type="password" id="prof-email-password" required placeholder="Verify your password">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-secondary">Update Email</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Change Password -->
+            <section class="card">
+                <div class="card-header">
+                    <h2>Change Password</h2>
+                </div>
+                <form id="profile-password-form">
+                    <div class="form-group">
+                        <label for="prof-pwd-current">Current Password *</label>
+                        <input type="password" id="prof-pwd-current" required placeholder="Current password">
+                    </div>
+                    <div class="form-group">
+                        <label for="prof-pwd-new">New Password *</label>
+                        <input type="password" id="prof-pwd-new" required minlength="6" maxlength="128" placeholder="At least 6 characters">
+                    </div>
+                    <div class="form-group">
+                        <label for="prof-pwd-confirm">Confirm New Password *</label>
+                        <input type="password" id="prof-pwd-confirm" required minlength="6" placeholder="Repeat new password">
+                    </div>
+                    <p class="helper-text" style="margin-bottom:0.75rem;">
+                        Changing your password will sign out your other active sessions.
+                    </p>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-secondary">Update Password</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <!-- Danger Zone: Delete Account -->
+        <section class="card" style="border-color:#fecaca;">
+            <div class="card-header">
+                <h2 style="color:var(--danger);">Delete Account</h2>
+            </div>
+            <p class="page-subtitle" style="margin-bottom:0.85rem;">
+                Permanently delete your account, reservations, and reviews. This action cannot be undone.
+            </p>
+            <form id="profile-delete-form">
+                <div class="form-group" style="max-width:360px;">
+                    <label for="prof-delete-password">Confirm with Current Password *</label>
+                    <input type="password" id="prof-delete-password" required placeholder="Enter your password">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-danger">Permanently Delete My Account</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <footer id="app-footer" class="site-footer"></footer>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

@@ -10,7 +10,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -18,8 +20,11 @@ import java.util.Optional;
  */
 public class UserDao {
 
+    private static final String SELECT_COLUMNS =
+            "SELECT id, full_name, email, password, role, phone, address, bio, created_at FROM users ";
+
     public Optional<User> findByEmail(String email) throws SQLException {
-        String sql = "SELECT id, full_name, email, password, role, created_at FROM users WHERE email = ?";
+        String sql = SELECT_COLUMNS + "WHERE email = ?";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, email);
@@ -39,7 +44,7 @@ public class UserDao {
     }
 
     private Optional<User> findById(Connection conn, int id) throws SQLException {
-        String sql = "SELECT id, full_name, email, password, role, created_at FROM users WHERE id = ?";
+        String sql = SELECT_COLUMNS + "WHERE id = ?";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
@@ -56,7 +61,7 @@ public class UserDao {
     }
 
     public List<User> findAll(Integer limit, Integer offset) throws SQLException {
-        StringBuilder sql = new StringBuilder("SELECT id, full_name, email, password, role, created_at FROM users ORDER BY id ASC");
+        StringBuilder sql = new StringBuilder(SELECT_COLUMNS).append("ORDER BY id ASC");
         if (limit != null) {
             sql.append(" LIMIT ? OFFSET ?");
         }
@@ -103,6 +108,55 @@ public class UserDao {
             stmt.setInt(2, id);
             return stmt.executeUpdate() > 0;
         }
+    }
+
+    public boolean updateProfile(int id, String fullName, String phone, String address, String bio) throws SQLException {
+        String sql = "UPDATE users SET full_name = ?, phone = ?, address = ?, bio = ? WHERE id = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, fullName);
+            stmt.setString(2, phone);
+            stmt.setString(3, address);
+            stmt.setString(4, bio);
+            stmt.setInt(5, id);
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    public boolean updateEmail(int id, String email) throws SQLException {
+        String sql = "UPDATE users SET email = ? WHERE id = ?";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, email);
+            stmt.setInt(2, id);
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    public Map<String, Object> getActivitySummary(int userId) throws SQLException {
+        String sql = "SELECT "
+                + "(SELECT COUNT(*) FROM reservations WHERE user_id = ?) AS total_reservations, "
+                + "(SELECT COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) FROM reservations WHERE user_id = ?) AS pending_reservations, "
+                + "(SELECT COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) FROM reservations WHERE user_id = ?) AS confirmed_reservations, "
+                + "(SELECT COALESCE(SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END), 0) FROM reservations WHERE user_id = ?) AS cancelled_reservations, "
+                + "(SELECT COUNT(*) FROM reviews WHERE user_id = ?) AS total_reviews";
+        Map<String, Object> summary = new LinkedHashMap<>();
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            for (int i = 1; i <= 5; i++) {
+                stmt.setInt(i, userId);
+            }
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    summary.put("totalReservations", rs.getInt("total_reservations"));
+                    summary.put("pendingReservations", rs.getInt("pending_reservations"));
+                    summary.put("confirmedReservations", rs.getInt("confirmed_reservations"));
+                    summary.put("cancelledReservations", rs.getInt("cancelled_reservations"));
+                    summary.put("totalReviews", rs.getInt("total_reviews"));
+                }
+            }
+        }
+        return summary;
     }
 
     public boolean updatePassword(int id, String hashedPassword) throws SQLException {
@@ -155,6 +209,9 @@ public class UserDao {
                 rs.getString("email"),
                 rs.getString("password"),
                 rs.getString("role"),
+                rs.getString("phone"),
+                rs.getString("address"),
+                rs.getString("bio"),
                 createdAt
         );
     }

@@ -76,11 +76,38 @@ public class AuthController extends BaseController {
                 if ("PUT".equals(method)) {
                     AuthContext meCtx = HttpUtil.requireAuth(exchange);
                     ProfileUpdateRequest req = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), ProfileUpdateRequest.class);
-                    User updated = authService.updateProfile(meCtx, req.fullName);
+                    User updated = authService.updateProfile(meCtx, req.fullName, req.phone, req.address, req.bio);
                     HttpUtil.sendJson(exchange, 200, updated);
                     return;
                 }
+                if ("DELETE".equals(method)) {
+                    AuthContext delCtx = HttpUtil.requireAuth(exchange);
+                    DeleteAccountRequest delReq = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), DeleteAccountRequest.class);
+                    authService.deleteOwnAccount(delCtx, delReq.currentPassword);
+                    HttpUtil.sendMessage(exchange, 200, "Account deleted successfully");
+                    return;
+                }
                 methodNotAllowed(exchange);
+                return;
+
+            case "/api/auth/me/summary":
+                if (!"GET".equals(method)) {
+                    methodNotAllowed(exchange);
+                    return;
+                }
+                AuthContext sumCtx = HttpUtil.requireAuth(exchange);
+                HttpUtil.sendJson(exchange, 200, authService.getProfileSummary(sumCtx));
+                return;
+
+            case "/api/auth/change-email":
+                if (!"POST".equals(method)) {
+                    methodNotAllowed(exchange);
+                    return;
+                }
+                AuthContext emailCtx = HttpUtil.requireAuth(exchange);
+                ChangeEmailRequest emailReq = JsonUtil.fromJson(HttpUtil.readRequestBody(exchange), ChangeEmailRequest.class);
+                User emailUpdated = authService.changeEmail(emailCtx, emailReq.newEmail, emailReq.currentPassword);
+                HttpUtil.sendJson(exchange, 200, emailUpdated);
                 return;
 
             case "/api/auth/change-password":
@@ -112,10 +139,22 @@ public class AuthController extends BaseController {
 
     private static class ProfileUpdateRequest {
         String fullName;
+        String phone;
+        String address;
+        String bio;
+    }
+
+    private static class ChangeEmailRequest {
+        String newEmail;
+        String currentPassword;
     }
 
     private static class ChangePasswordRequest {
         String currentPassword;
         String newPassword;
+    }
+
+    private static class DeleteAccountRequest {
+        String currentPassword;
     }
 }

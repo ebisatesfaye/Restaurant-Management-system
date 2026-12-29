@@ -60,7 +60,7 @@ Restaurant-Management-system/
 1. **Authentication & Authorization**
    - Customer registration (`POST /api/auth/register`)
    - Login / Logout with PBKDF2 password verification, rate limiting, and Bearer token sessions
-   - Self-service profile update (`PUT /api/auth/me`) and password change (`POST /api/auth/change-password`)
+   - Dedicated user profile page (`frontend/profile.html`): update name, phone, address, and bio (`PUT /api/auth/me`), change email (`POST /api/auth/change-email`), change password with other-session revocation (`POST /api/auth/change-password`), view activity summary (`GET /api/auth/me/summary`), and delete own account (`DELETE /api/auth/me`)
    - Role-based access control for `ADMIN`, `MANAGER`, and `CUSTOMER`
    - Admin user management (`GET/POST/PUT/DELETE /api/users`)
 2. **Restaurant Management**
@@ -91,7 +91,7 @@ Restaurant-Management-system/
 
 ## 1. Database Setup
 
-1. Load the schema and sample data into MySQL:
+1. Load the schema and sample data into MySQL (existing databases automatically receive optional `users.phone`, `users.address`, and `users.bio` columns on server startup, or run `backend/src/main/resources/migrations/001_user_profile_fields.sql`):
 
 ```bash
 sudo mysql < backend/src/main/resources/database.sql
@@ -163,7 +163,7 @@ See [API_DOCUMENTATION.md](API_DOCUMENTATION.md) for complete parameters, HTTP s
 
 | Group | Method & Path | Access |
 | :--- | :--- | :--- |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET/PUT /api/auth/me`, `POST /api/auth/change-password` | Public / Auth |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET/PUT/DELETE /api/auth/me`, `GET /api/auth/me/summary`, `POST /api/auth/change-email`, `POST /api/auth/change-password` | Public / Auth |
 | Users | `GET /api/users`, `POST /api/users`, `PUT /api/users/{id}`, `DELETE /api/users/{id}` | `ADMIN` |
 | Restaurants | `GET /api/restaurants`, `GET /api/restaurants/{id}`, `GET /api/restaurants/{id}/menu`, `POST /api/restaurants`, `PUT /api/restaurants/{id}`, `DELETE /api/restaurants/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
 | Categories | `GET /api/restaurants/{id}/categories`, `GET /api/categories/{id}`, `POST /api/categories`, `PUT /api/categories/{id}`, `DELETE /api/categories/{id}` | Public (GET) / `ADMIN`, `MANAGER` |

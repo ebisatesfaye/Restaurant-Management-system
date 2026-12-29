@@ -156,19 +156,53 @@ Returns the profile of the currently authenticated user.
 ```
 
 ### `PUT /api/auth/me`
-Updates the authenticated user's own profile (`fullName`). Active session metadata is refreshed immediately.
+Updates the authenticated user's own profile (`fullName`, optional `phone`, `address`, and `bio`). Active session metadata is refreshed immediately.
 
 - **Auth:** Any authenticated user
 - **Request Body:**
 ```json
 {
-  "fullName": "Abebe B."
+  "fullName": "Abebe B.",
+  "phone": "+251-91-123-4567",
+  "address": "Bole, Addis Ababa",
+  "bio": "Prefer vegetarian platters and Ethiopian coffee."
+}
+```
+- **Response (`200 OK`):** Updated `User` object without password.
+
+### `GET /api/auth/me/summary`
+Returns the authenticated user's account metadata and activity counts (`totalReservations`, `pendingReservations`, `confirmedReservations`, `cancelledReservations`, `totalReviews`).
+
+- **Auth:** Any authenticated user
+- **Response (`200 OK`):**
+```json
+{
+  "totalReservations": 3,
+  "pendingReservations": 1,
+  "confirmedReservations": 2,
+  "cancelledReservations": 0,
+  "totalReviews": 2,
+  "userId": 3,
+  "role": "CUSTOMER",
+  "createdAt": "2026-12-29T09:30:00Z"
+}
+```
+
+### `POST /api/auth/change-email`
+Updates the authenticated user's email address after verifying `currentPassword`. Returns `409 Conflict` if the email is already in use.
+
+- **Auth:** Any authenticated user
+- **Request Body:**
+```json
+{
+  "newEmail": "abebe.new@example.com",
+  "currentPassword": "Customer@123"
 }
 ```
 - **Response (`200 OK`):** Updated `User` object without password.
 
 ### `POST /api/auth/change-password`
-Changes the authenticated user's password after verifying `currentPassword`.
+Changes the authenticated user's password after verifying `currentPassword`. Revokes other active sessions for the user while keeping the current token valid.
 
 - **Auth:** Any authenticated user
 - **Request Body:**
@@ -179,6 +213,18 @@ Changes the authenticated user's password after verifying `currentPassword`.
 }
 ```
 - **Response (`200 OK`):** `{ "status": 200, "message": "Password updated successfully" }`
+
+### `DELETE /api/auth/me`
+Permanently deletes the authenticated user's account (and cascading reservations/reviews) after verifying `currentPassword`. Prevents deleting the last remaining `ADMIN`.
+
+- **Auth:** Any authenticated user
+- **Request Body:**
+```json
+{
+  "currentPassword": "Customer@123"
+}
+```
+- **Response (`200 OK`):** `{ "status": 200, "message": "Account deleted successfully" }`
 
 ---
 
