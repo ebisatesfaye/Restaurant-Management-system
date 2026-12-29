@@ -18,7 +18,7 @@ public final class DatabaseConfig {
     private static final String DEFAULT_URL =
             "jdbc:mysql://localhost:3306/restaurant_management?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
     private static final String DEFAULT_USER = "restaurant_user";
-    private static final String DEFAULT_PASSWORD = "restaurant_pass";
+    private static final String DEFAULT_PASSWORD = "1234";
     private static final int DEFAULT_PORT = 8080;
 
     private static final String url;
