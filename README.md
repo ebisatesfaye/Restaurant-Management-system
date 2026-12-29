@@ -1,0 +1,170 @@
+# Restaurant Management System — Group 3
+
+A complete, layered Web Services application for managing restaurants, menus, table reservations, ratings/reviews, and visitor statistics. Built with **plain Java** (`com.sun.net.httpserver.HttpServer`), **JDBC + MySQL**, **Gson**, and **plain HTML/CSS/Vanilla JavaScript** with zero backend or frontend frameworks.
+
+---
+
+## Technology Stack
+
+- **Backend:** Plain Java (Java 17+) using `com.sun.net.httpserver.HttpServer`
+- **Database:** MySQL 8.x connected via JDBC (`mysql-connector-j`) with `PreparedStatement`
+- **JSON Processing:** Gson (`com.google.code.gson:gson`)
+- **Security:** PBKDF2WithHmacSHA256 password hashing (65,536 iterations + random salt), Bearer token sessions, role-based access control (`ADMIN`, `MANAGER`, `CUSTOMER`)
+- **Frontend:** Plain HTML5, CSS3, and Vanilla JavaScript (`fetch()`)
+- **Build / Dependencies:** Maven (`backend/pom.xml`)
+
+---
+
+## Project Structure
+
+```text
+Restaurant-Management-system/
+├── backend/
+│   ├── pom.xml
+│   └── src/
+│       ├── main/
+│       │   ├── java/com/restaurant/
+│       │   │   ├── Main.java
+│       │   │   ├── config/DatabaseConfig.java
+│       │   │   ├── model/
+│       │   │   ├── dao/
+│       │   │   ├── service/
+│       │   │   ├── controller/
+│       │   │   └── util/
+│       │   └── resources/
+│       │       ├── config.properties
+│       │       └── database.sql
+│       └── test/java/com/restaurant/CoreUnitTest.java
+├── frontend/
+│   ├── index.html
+│   ├── login.html
+│   ├── register.html
+│   ├── dashboard.html
+│   ├── restaurants.html
+│   ├── menu.html
+│   ├── reservations.html
+│   ├── reviews.html
+│   ├── css/style.css
+│   └── js/
+│       ├── api.js
+│       └── app.js
+├── document/
+├── API_DOCUMENTATION.md
+└── README.md
+```
+
+---
+
+## Implemented Functionalities
+
+1. **Authentication & Authorization**
+   - Customer registration (`POST /api/auth/register`)
+   - Login / Logout with PBKDF2 password verification and Bearer token sessions
+   - Role-based access control for `ADMIN`, `MANAGER`, and `CUSTOMER`
+   - Admin user management (`GET/POST/PUT/DELETE /api/users`)
+2. **Restaurant Management**
+   - Create, search/list, view details, update, and delete restaurants
+3. **Menu Management**
+   - Full CRUD for menu categories per restaurant
+   - Full CRUD for menu items per category + quick availability toggling
+4. **Table Reservations & Booking History**
+   - Validated booking (rejects past date/time, outside opening hours, invalid guest counts)
+   - Customers view and cancel only their own reservations
+   - Managers and Admins view all reservations, filter by status/restaurant, confirm, reject/cancel, or delete
+5. **Ratings & Reviews**
+   - Authenticated users submit ratings (1–5) and written comments
+   - Server calculates and returns average rating and review count per restaurant
+6. **Visitor Statistics Dashboard**
+   - Displays total users, total restaurants, total reservations, pending, confirmed, and cancelled counts
+
+---
+
+## Prerequisites
+
+- Java Development Kit (JDK 17 or 21)
+- Apache Maven 3.8+
+- MySQL Server 8.x
+- Python 3 (or any static HTTP server) for serving `frontend/`
+
+---
+
+## 1. Database Setup
+
+1. Load the schema and sample data into MySQL:
+
+```bash
+sudo mysql < backend/src/main/resources/database.sql
+```
+
+2. Create the dedicated MySQL user matching `backend/src/main/resources/config.properties` (or set custom `DB_URL`, `DB_USER`, `DB_PASSWORD` environment variables):
+
+```bash
+sudo mysql -e "CREATE USER IF NOT EXISTS 'restaurant_user'@'localhost' IDENTIFIED BY 'restaurant_pass'; GRANT ALL PRIVILEGES ON restaurant_management.* TO 'restaurant_user'@'localhost'; FLUSH PRIVILEGES;"
+```
+
+> **Custom Credentials:** You can override database settings without editing files by exporting `DB_URL`, `DB_USER`, `DB_PASSWORD`, and `SERVER_PORT` before starting the backend.
+
+---
+
+## 2. Running the Backend REST API
+
+From the repository root:
+
+```bash
+cd backend
+mvn compile exec:java
+```
+
+The REST API starts on `http://localhost:8080`. Verify health:
+
+```bash
+curl http://localhost:8080/api/health
+```
+
+Run unit tests:
+
+```bash
+cd backend
+mvn test
+```
+
+---
+
+## 3. Running the Frontend
+
+In a separate terminal, serve the `frontend/` directory over HTTP (using Python's built-in static server):
+
+```bash
+cd frontend
+python3 -m http.server 5500
+```
+
+Open `http://localhost:5500/index.html` in your browser.
+
+---
+
+## Default Sample Accounts
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **ADMIN** | `admin@restaurant.com` | `Admin@123` |
+| **MANAGER** | `manager@restaurant.com` | `Manager@123` |
+| **CUSTOMER** | `abebe@customer.com` | `Customer@123` |
+| **CUSTOMER** | `sara@customer.com` | `Customer@123` |
+
+---
+
+## REST API Summary
+
+See [API_DOCUMENTATION.md](API_DOCUMENTATION.md) for complete parameters, HTTP status codes, and JSON examples.
+
+| Group | Method & Path | Access |
+| :--- | :--- | :--- |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Public / Auth |
+| Users | `GET /api/users`, `POST /api/users`, `PUT /api/users/{id}`, `DELETE /api/users/{id}` | `ADMIN` |
+| Restaurants | `GET /api/restaurants`, `GET /api/restaurants/{id}`, `POST /api/restaurants`, `PUT /api/restaurants/{id}`, `DELETE /api/restaurants/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
+| Categories | `GET /api/restaurants/{id}/categories`, `POST /api/categories`, `PUT /api/categories/{id}`, `DELETE /api/categories/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
+| Menu Items | `GET /api/categories/{id}/items`, `POST /api/menu-items`, `PUT /api/menu-items/{id}`, `PATCH /api/menu-items/{id}/availability`, `DELETE /api/menu-items/{id}` | Public (GET) / `ADMIN`, `MANAGER` |
+| Reservations | `POST /api/reservations`, `GET /api/reservations`, `GET /api/reservations/{id}`, `PUT /api/reservations/{id}/status`, `DELETE /api/reservations/{id}` | Authenticated (`CUSTOMER` own only / `ADMIN`, `MANAGER` all) |
+| Reviews | `POST /api/reviews`, `GET /api/restaurants/{id}/reviews`, `GET /api/reviews` | Authenticated (POST) / Public (GET) |
+| Statistics | `GET /api/statistics` | `ADMIN`, `MANAGER` |

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menus - RestaurantHub</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="menu">
+    <header id="app-header" class="site-header"></header>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>Menu Management</h1>
+                <p class="page-subtitle">Explore restaurant categories and dishes, or manage menus as Admin / Manager.</p>
+            </div>
+            <div class="form-group" style="min-width:260px;margin-bottom:0;">
+                <label for="menu-restaurant-select">Select Restaurant</label>
+                <select id="menu-restaurant-select"></select>
+            </div>
+        </div>
+
+        <div id="menu-status" class="alert hidden"></div>
+
+        <!-- Categories Section -->
+        <section class="card">
+            <div class="card-header">
+                <h2>Menu Categories</h2>
+            </div>
+
+            <div id="category-form-section" class="hidden" style="margin-bottom:1.25rem;">
+                <h3 id="category-form-title" style="margin-bottom:0.65rem;">Add Menu Category</h3>
+                <form id="category-form">
+                    <input type="hidden" id="cat-edit-id">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="cat-name">Category Name *</label>
+                            <input type="text" id="cat-name" required maxlength="100" placeholder="e.g. Appetizers, Main Course">
+                        </div>
+                        <div class="form-group">
+                            <label for="cat-description">Description</label>
+                            <input type="text" id="cat-description" maxlength="1000" placeholder="Short category description">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Category</button>
+                        <button type="button" id="cat-cancel-edit" class="btn btn-secondary hidden">Cancel Edit</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="categories-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Menu Items Section -->
+        <section class="card">
+            <div class="toolbar">
+                <h2>Menu Items</h2>
+                <div class="toolbar-group">
+                    <label for="menu-category-filter" style="font-size:0.88rem;font-weight:600;">Category:</label>
+                    <select id="menu-category-filter" style="width:auto;min-width:180px;"></select>
+                </div>
+            </div>
+
+            <div id="item-form-section" class="hidden" style="margin-bottom:1.25rem;">
+                <h3 id="item-form-title" style="margin-bottom:0.65rem;">Add Menu Item</h3>
+                <form id="item-form">
+                    <input type="hidden" id="item-edit-id">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="item-category-select">Category *</label>
+                            <select id="item-category-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="item-name">Item Name *</label>
+                            <input type="text" id="item-name" required maxlength="120" placeholder="e.g. Grilled Salmon">
+                        </div>
+                        <div class="form-group">
+                            <label for="item-price">Price (USD) *</label>
+                            <input type="number" id="item-price" required min="0.01" max="999999.99" step="0.01" placeholder="14.50">
+                        </div>
+                        <div class="form-group" style="justify-content:center;">
+                            <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;margin-top:1.35rem;">
+                                <input type="checkbox" id="item-availability" checked style="width:auto;">
+                                <span>Available for Order</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="item-description">Description</label>
+                        <input type="text" id="item-description" maxlength="1000" placeholder="Ingredients and preparation details">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Menu Item</button>
+                        <button type="button" id="item-cancel-edit" class="btn btn-secondary hidden">Cancel Edit</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Dish</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Availability</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="menu-items-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer id="app-footer" class="site-footer"></footer>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

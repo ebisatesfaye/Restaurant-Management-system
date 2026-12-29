@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - RestaurantHub</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="dashboard">
+    <header id="app-header" class="site-header"></header>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div id="dashboard-welcome">
+                <h1>Dashboard</h1>
+            </div>
+            <div class="toolbar-group">
+                <a href="restaurants.html" class="btn btn-secondary btn-sm">Manage / View Restaurants</a>
+                <a href="menu.html" class="btn btn-secondary btn-sm">Menus</a>
+                <a href="reservations.html" class="btn btn-primary btn-sm">Reservations</a>
+            </div>
+        </div>
+
+        <div id="dashboard-status" class="alert hidden"></div>
+
+        <!-- Admin & Manager System Statistics -->
+        <section id="admin-stats-section" class="hidden">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Registered Users</div>
+                    <div class="stat-value" id="stat-total-users">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Restaurants</div>
+                    <div class="stat-value" id="stat-total-restaurants">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Reservations</div>
+                    <div class="stat-value" id="stat-total-reservations">0</div>
+                </div>
+                <div class="stat-card stat-pending">
+                    <div class="stat-label">Pending Reservations</div>
+                    <div class="stat-value" id="stat-pending-reservations">0</div>
+                </div>
+                <div class="stat-card stat-confirmed">
+                    <div class="stat-label">Confirmed Reservations</div>
+                    <div class="stat-value" id="stat-confirmed-reservations">0</div>
+                </div>
+                <div class="stat-card stat-cancelled">
+                    <div class="stat-label">Cancelled Reservations</div>
+                    <div class="stat-value" id="stat-cancelled-reservations">0</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Customer Summary -->
+        <section id="customer-summary-section" class="hidden">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">My Reservations</div>
+                    <div class="stat-value" id="cust-stat-total">0</div>
+                </div>
+                <div class="stat-card stat-pending">
+                    <div class="stat-label">Pending</div>
+                    <div class="stat-value" id="cust-stat-pending">0</div>
+                </div>
+                <div class="stat-card stat-confirmed">
+                    <div class="stat-label">Confirmed</div>
+                    <div class="stat-value" id="cust-stat-confirmed">0</div>
+                </div>
+                <div class="stat-card stat-cancelled">
+                    <div class="stat-label">Cancelled</div>
+                    <div class="stat-value" id="cust-stat-cancelled">0</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Recent Reservations -->
+        <section id="recent-reservations-section" class="card">
+            <div class="card-header">
+                <h2>Recent Reservations</h2>
+                <a href="reservations.html" class="btn btn-secondary btn-sm">Open Full Booking History</a>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Customer</th>
+                            <th>Restaurant</th>
+                            <th>Date &amp; Time</th>
+                            <th>Guests</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-reservations-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Admin User Management -->
+        <section id="admin-users-section" class="card hidden">
+            <div class="card-header">
+                <h2>User Management (Admin)</h2>
+            </div>
+
+            <form id="user-form" style="margin-bottom:1.25rem;">
+                <h3 id="user-form-title" style="margin-bottom:0.75rem;">Create New User</h3>
+                <input type="hidden" id="user-edit-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="user-fullname">Full Name</label>
+                        <input type="text" id="user-fullname" required placeholder="Full name">
+                    </div>
+                    <div class="form-group">
+                        <label for="user-email">Email</label>
+                        <input type="email" id="user-email" required placeholder="user@example.com">
+                    </div>
+                    <div class="form-group" id="user-password-group">
+                        <label for="user-password">Password</label>
+                        <input type="password" id="user-password" required minlength="6" placeholder="Min 6 characters">
+                    </div>
+                    <div class="form-group">
+                        <label for="user-role">Role</label>
+                        <select id="user-role" required>
+                            <option value="CUSTOMER">CUSTOMER</option>
+                            <option value="MANAGER">MANAGER</option>
+                            <option value="ADMIN">ADMIN</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Save User</button>
+                    <button type="button" id="user-cancel-edit" class="btn btn-secondary hidden">Cancel Edit</button>
+                </div>
+            </form>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Full Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer id="app-footer" class="site-footer"></footer>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

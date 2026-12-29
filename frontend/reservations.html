@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reservations - RestaurantHub</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="reservations">
+    <header id="app-header" class="site-header"></header>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>Table Reservations &amp; Booking History</h1>
+                <p class="page-subtitle">Book a table, track status, or manage bookings across all restaurants.</p>
+            </div>
+        </div>
+
+        <div id="reservations-status" class="alert hidden"></div>
+
+        <section id="reservations-auth-prompt" class="card hidden">
+            <h2>Sign In Required</h2>
+            <p class="page-subtitle" style="margin:0.5rem 0 1rem;">
+                Please log in to create a table reservation or view your booking history.
+            </p>
+            <div class="form-actions">
+                <a href="login.html?redirect=reservations.html" class="btn btn-primary">Login</a>
+                <a href="register.html" class="btn btn-secondary">Register</a>
+            </div>
+        </section>
+
+        <div id="reservations-workspace" class="hidden">
+            <!-- Make Reservation Form -->
+            <section class="card">
+                <div class="card-header">
+                    <h2>Make a Reservation</h2>
+                </div>
+                <form id="reservation-form">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="res-restaurant-select">Restaurant *</label>
+                            <select id="res-restaurant-select" required></select>
+                            <span id="res-hours-hint" class="helper-text"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="res-date">Date *</label>
+                            <input type="date" id="res-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="res-time">Time *</label>
+                            <input type="time" id="res-time" required value="19:00">
+                        </div>
+                        <div class="form-group">
+                            <label for="res-guests">Number of Guests *</label>
+                            <input type="number" id="res-guests" required min="1" max="50" value="2">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Submit Reservation</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Booking History & Management Table -->
+            <section class="card">
+                <div class="toolbar">
+                    <h2>Booking History</h2>
+                    <div class="toolbar-group">
+                        <select id="res-filter-restaurant" style="width:auto;min-width:180px;" aria-label="Filter by restaurant">
+                            <option value="">All Restaurants</option>
+                        </select>
+                        <select id="res-filter-status" style="width:auto;min-width:150px;" aria-label="Filter by status">
+                            <option value="">All Statuses</option>
+                            <option value="PENDING">PENDING</option>
+                            <option value="CONFIRMED">CONFIRMED</option>
+                            <option value="CANCELLED">CANCELLED</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Customer</th>
+                                <th>Restaurant</th>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Guests</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reservations-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer id="app-footer" class="site-footer"></footer>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
