@@ -99,6 +99,21 @@ class SwaggerTest {
             assertEquals(baseUrl,
                     liveSpec.getAsJsonArray("servers").get(0).getAsJsonObject().get("url").getAsString());
 
+            HttpResponse<String> headSpecRes = client.send(
+                    HttpRequest.newBuilder(URI.create(baseUrl + "/api/openapi.json"))
+                            .method("HEAD", HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            assertEquals(specRes.statusCode(), headSpecRes.statusCode());
+            assertEquals(specRes.headers().firstValue("Content-Type"),
+                    headSpecRes.headers().firstValue("Content-Type"));
+            assertEquals(specRes.headers().firstValue("Content-Length"),
+                    headSpecRes.headers().firstValue("Content-Length"));
+            assertEquals(specRes.headers().firstValue("Access-Control-Allow-Origin"),
+                    headSpecRes.headers().firstValue("Access-Control-Allow-Origin"));
+            assertTrue(headSpecRes.body().isEmpty());
+
             HttpResponse<String> uiRes = client.send(
                     HttpRequest.newBuilder(URI.create(baseUrl + "/swagger")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()

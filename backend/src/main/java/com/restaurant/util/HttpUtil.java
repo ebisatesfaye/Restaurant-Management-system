@@ -28,7 +28,7 @@ public final class HttpUtil {
         String allowedOrigin = EnvConfig.get("CORS_ALLOWED_ORIGIN", "cors.allowed.origin", "*");
         Headers headers = exchange.getResponseHeaders();
         headers.set("Access-Control-Allow-Origin", allowedOrigin);
-        headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+        headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS");
         headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
         headers.set("Access-Control-Expose-Headers", "X-Total-Count");
     }
@@ -37,7 +37,6 @@ public final class HttpUtil {
         addCorsHeaders(exchange);
         if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(204, -1);
-            exchange.close();
             return true;
         }
         return false;
@@ -71,6 +70,11 @@ public final class HttpUtil {
             throws IOException {
         addCorsHeaders(exchange);
         exchange.getResponseHeaders().set("Content-Type", contentType);
+        if ("HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
+            exchange.sendResponseHeaders(statusCode, -1);
+            return;
+        }
         exchange.sendResponseHeaders(statusCode, bytes.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(bytes);
