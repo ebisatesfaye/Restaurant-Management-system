@@ -44,7 +44,10 @@ import java.util.concurrent.Executors;
 public class Main {
 
     public static void main(String[] args) throws IOException {
-        int port = DatabaseConfig.getServerPort();
+        // int port = DatabaseConfig.getServerPort();
+        int port = Integer.parseInt(
+        System.getenv().getOrDefault("PORT", "8080")
+);
 
         // Initialize DAOs
         UserDao userDao = new UserDao();
@@ -75,7 +78,10 @@ public class Main {
         StatisticsController statisticsController = new StatisticsController(statisticsService);
         SwaggerController swaggerController = new SwaggerController();
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        // HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        HttpServer server = HttpServer.create(
+        new InetSocketAddress("0.0.0.0", port), 0
+);
         server.createContext("/api/auth", authController);
         server.createContext("/api/users", userController);
         server.createContext("/api/restaurants", restaurantController);
