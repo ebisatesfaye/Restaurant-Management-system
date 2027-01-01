@@ -1,5 +1,6 @@
 package com.restaurant.controller;
 
+import com.restaurant.config.EnvConfig;
 import com.restaurant.model.User;
 import com.restaurant.service.AuthService;
 import com.restaurant.util.ApiException;
@@ -18,8 +19,14 @@ import java.util.Map;
 public class AuthController extends BaseController {
 
     private final AuthService authService;
-    private final RateLimiter loginLimiter = new RateLimiter(20, Duration.ofMinutes(1));
-    private final RateLimiter registerLimiter = new RateLimiter(10, Duration.ofMinutes(1));
+    private final RateLimiter loginLimiter = new RateLimiter(
+            EnvConfig.getInt("LOGIN_RATE_LIMIT_PER_MIN", "login.rate.limit", 20, 1, 10000),
+            Duration.ofMinutes(1)
+    );
+    private final RateLimiter registerLimiter = new RateLimiter(
+            EnvConfig.getInt("REGISTER_RATE_LIMIT_PER_MIN", "register.rate.limit", 10, 1, 10000),
+            Duration.ofMinutes(1)
+    );
 
     public AuthController(AuthService authService) {
         this.authService = authService;

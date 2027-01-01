@@ -1,5 +1,6 @@
 package com.restaurant.util;
 
+import com.restaurant.config.EnvConfig;
 import com.restaurant.model.User;
 
 import java.security.SecureRandom;
@@ -15,7 +16,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class TokenManager {
 
-    private static final Duration TOKEN_TTL = Duration.ofHours(24);
+    private static final int DEFAULT_TOKEN_TTL_HOURS = 24;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Map<String, AuthContext> ACTIVE_SESSIONS = new ConcurrentHashMap<>();
     private static final AtomicLong OP_COUNTER = new AtomicLong(0);
@@ -24,7 +25,8 @@ public final class TokenManager {
     }
 
     public static String issueToken(User user) {
-        return issueToken(user, TOKEN_TTL);
+        int ttlHours = EnvConfig.getInt("TOKEN_TTL_HOURS", "token.ttl.hours", DEFAULT_TOKEN_TTL_HOURS, 1, 720);
+        return issueToken(user, Duration.ofHours(ttlHours));
     }
 
     public static String issueToken(User user, Duration ttl) {

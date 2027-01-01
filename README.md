@@ -20,21 +20,25 @@ A complete, layered Web Services application for managing restaurants, menus, ta
 ```text
 Restaurant-Management-system/
 ├── backend/
+│   ├── .env.example
+│   ├── .env               (gitignored local runtime config)
 │   ├── pom.xml
 │   └── src/
 │       ├── main/
 │       │   ├── java/com/restaurant/
 │       │   │   ├── Main.java
-│       │   │   ├── config/DatabaseConfig.java
+│       │   │   ├── config/
+│       │   │   │   ├── DatabaseConfig.java
+│       │   │   │   ├── EnvConfig.java
+│       │   │   │   └── SchemaMigrator.java
 │       │   │   ├── model/
 │       │   │   ├── dao/
 │       │   │   ├── service/
 │       │   │   ├── controller/
 │       │   │   └── util/
 │       │   └── resources/
-│       │       ├── config.properties
 │       │       └── database.sql
-│       └── test/java/com/restaurant/CoreUnitTest.java
+│       └── test/java/com/restaurant/
 ├── frontend/
 │   ├── index.html
 │   ├── login.html
@@ -97,13 +101,27 @@ Restaurant-Management-system/
 sudo mysql < backend/src/main/resources/database.sql
 ```
 
-2. Create the dedicated MySQL user matching `backend/src/main/resources/config.properties` (or set custom `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_TIMEZONE` environment variables):
+2. Configure all backend environment variables in **one file**: `backend/.env` (copy from `backend/.env.example`):
 
 ```bash
-sudo mysql -e "CREATE USER IF NOT EXISTS 'restaurant_user'@'localhost' IDENTIFIED BY '1234'; GRANT ALL PRIVILEGES ON restaurant_management.* TO 'restaurant_user'@'localhost'; FLUSH PRIVILEGES;"
+cp backend/.env.example backend/.env
 ```
 
-> **Custom Credentials:** Override database and server settings without editing files by exporting `DB_URL`, `DB_USER`, `DB_PASSWORD`, `SERVER_PORT`, and `APP_TIMEZONE` (e.g., `UTC` or `Africa/Addis_Ababa`) before starting the backend. Change the default password (`1234`) before deploying outside local development.
+All backend settings are loaded and monitored from `backend/.env`:
+- `DB_URL` (or `DATABASE_URL`) — JDBC MySQL/TiDB URL
+- `DB_USER` / `DB_PASSWORD` — Database credentials
+- `SERVER_PORT` / `SERVER_THREADS` — HTTP port (`8080`) and worker thread pool (`16`)
+- `APP_TIMEZONE` — IANA timezone for date/time checks (e.g., `UTC` or `Africa/Addis_Ababa`)
+- `CORS_ALLOWED_ORIGIN` — Allowed CORS origin (`*` by default)
+- `TOKEN_TTL_HOURS`, `LOGIN_RATE_LIMIT_PER_MIN`, `REGISTER_RATE_LIMIT_PER_MIN`, `MAX_REQUEST_BODY_BYTES`
+
+If using local MySQL, create the dedicated user matching your `backend/.env` credentials:
+
+```bash
+sudo mysql -e "CREATE USER IF NOT EXISTS 'restaurant_user'@'localhost' IDENTIFIED BY 'change_me'; GRANT ALL PRIVILEGES ON restaurant_management.* TO 'restaurant_user'@'localhost'; FLUSH PRIVILEGES;"
+```
+
+> **Environment Precedence:** OS environment variables override `backend/.env` (useful for cloud deployments). Dynamic settings such as `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_TIMEZONE`, `CORS_ALLOWED_ORIGIN`, and `TOKEN_TTL_HOURS` are automatically picked up when `backend/.env` is updated.
 
 ---
 

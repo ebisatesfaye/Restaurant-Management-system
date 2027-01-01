@@ -1,5 +1,6 @@
 package com.restaurant.util;
 
+import com.restaurant.config.EnvConfig;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 
@@ -18,14 +19,15 @@ import java.util.Map;
  */
 public final class HttpUtil {
 
-    private static final int MAX_BODY_BYTES = 1024 * 1024; // 1 MB
+    private static final int DEFAULT_MAX_BODY_BYTES = 1024 * 1024; // 1 MB
 
     private HttpUtil() {
     }
 
     public static void addCorsHeaders(HttpExchange exchange) {
+        String allowedOrigin = EnvConfig.get("CORS_ALLOWED_ORIGIN", "cors.allowed.origin", "*");
         Headers headers = exchange.getResponseHeaders();
-        headers.set("Access-Control-Allow-Origin", "*");
+        headers.set("Access-Control-Allow-Origin", allowedOrigin);
         headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
         headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
         headers.set("Access-Control-Expose-Headers", "X-Total-Count");
@@ -42,6 +44,13 @@ public final class HttpUtil {
     }
 
     public static String readRequestBody(HttpExchange exchange) throws IOException {
+        int maxBodyBytes = EnvConfig.getInt(
+                "MAX_REQUEST_BODY_BYTES",
+                "max.request.body.bytes",
+                DEFAULT_MAX_BODY_BYTES,
+                1024,
+                50 * 1024 * 1024
+        );
         try (InputStream is = exchange.getRequestBody();
              ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
             byte[] chunk = new byte[4096];
@@ -49,7 +58,7 @@ public final class HttpUtil {
             int read;
             while ((read = is.read(chunk)) != -1) {
                 total += read;
-                if (total > MAX_BODY_BYTES) {
+                if (total > maxBodyBytes) {
                     throw ApiException.badRequest("Request payload exceeds maximum allowed size");
                 }
                 buffer.write(chunk, 0, read);

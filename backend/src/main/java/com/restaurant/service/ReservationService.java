@@ -24,16 +24,20 @@ public class ReservationService {
     private static final DateTimeFormatter SQL_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private final ReservationDao reservationDao;
     private final RestaurantDao restaurantDao;
-    private final Clock clock;
+    private final Clock fixedClock;
 
     public ReservationService(ReservationDao reservationDao, RestaurantDao restaurantDao) {
-        this(reservationDao, restaurantDao, Clock.system(DatabaseConfig.getAppZoneId()));
+        this(reservationDao, restaurantDao, null);
     }
 
     public ReservationService(ReservationDao reservationDao, RestaurantDao restaurantDao, Clock clock) {
         this.reservationDao = reservationDao;
         this.restaurantDao = restaurantDao;
-        this.clock = clock;
+        this.fixedClock = clock;
+    }
+
+    private Clock currentClock() {
+        return fixedClock != null ? fixedClock : Clock.system(DatabaseConfig.getAppZoneId());
     }
 
     public Reservation create(Reservation input, AuthContext actor) throws SQLException {
@@ -43,14 +47,15 @@ public class ReservationService {
         Restaurant restaurant = restaurantDao.findById(input.getRestaurantId())
                 .orElseThrow(() -> ApiException.notFound("Restaurant not found"));
 
+        Clock activeClock = currentClock();
         LocalDate date = ValidationUtil.parseDate(input.getReservationDate(), "Reservation date");
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = LocalDate.now(activeClock);
         if (date.isBefore(today)) {
             throw ApiException.badRequest("Reservation date cannot be in the past");
         }
 
         LocalTime time = ValidationUtil.parseTime(input.getReservationTime(), "Reservation time");
-        if (date.equals(today) && time.isBefore(LocalTime.now(clock))) {
+        if (date.equals(today) && time.isBefore(LocalTime.now(activeClock))) {
             throw ApiException.badRequest("Reservation time cannot be in the past");
         }
 
@@ -138,18 +143,28 @@ public class ReservationService {
                 .orElseThrow(() -> ApiException.notFound("Reservation not found"));
     }
 
+
     private boolean isPastReservation(Reservation reservation) {
-        LocalDate date = ValidationUtil.parseDate(reservation.getReservationDate(), "Reservation date");
-        LocalDate today = LocalDate.now(clock);
-        if (date.isBefore(today)) {
-            return true;
-        }
-        if (date.equals(today)) {
-            LocalTime time = ValidationUtil.parseTime(reservation.getReservationTime(), "Reservation time");
-            return time.isBefore(LocalTime.now(clock));
-        }
-        return false;
+    Clock activeClock = currentClock();
+
+    LocalDate date = ValidationUtil.parseDate(
+            reservation.getReservationDate(), "Reservation date");
+
+    LocalDate today = LocalDate.now(activeClock);
+
+    if (date.isBefore(today)) {
+        return true;
     }
+
+    if (date.equals(today)) {
+        LocalTime time = ValidationUtil.parseTime(
+                reservation.getReservationTime(), "Reservation time");
+
+        return time.isBefore(LocalTime.now(activeClock));
+    }
+
+    return false;
+}
 
     public void delete(int id, AuthContext actor) throws SQLException {
         Reservation existing = reservationDao.findById(id)

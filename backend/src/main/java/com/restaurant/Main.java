@@ -1,6 +1,7 @@
 package com.restaurant;
 
 import com.restaurant.config.DatabaseConfig;
+import com.restaurant.config.EnvConfig;
 import com.restaurant.config.SchemaMigrator;
 import com.restaurant.controller.AuthController;
 import com.restaurant.controller.BaseController;
@@ -88,7 +89,7 @@ public class Main {
         server.createContext("/swagger", swaggerController);
         server.createContext("/docs", swaggerController);
         server.createContext("/", new RootHealthController());
-        server.setExecutor(Executors.newFixedThreadPool(16));
+        server.setExecutor(Executors.newFixedThreadPool(DatabaseConfig.getServerThreads()));
 
         boolean dbOk = DatabaseConfig.testConnection();
         if (dbOk) {
@@ -96,10 +97,12 @@ public class Main {
         }
         System.out.println("====================================================");
         System.out.println(" Restaurant Management System REST API");
+        System.out.println(" Env File:     " + EnvConfig.getActiveEnvFileDisplay());
+        System.out.println(" DB Target:    " + DatabaseConfig.getMaskedDatabaseTarget());
         System.out.println(" Listening on: http://localhost:" + port);
         System.out.println(" Swagger UI:   http://localhost:" + port + "/swagger");
         System.out.println(" OpenAPI Spec: http://localhost:" + port + "/api/openapi.json");
-        System.out.println(" MySQL Status: " + (dbOk ? "CONNECTED" : "DISCONNECTED (check config/MySQL)"));
+        System.out.println(" MySQL Status: " + (dbOk ? "CONNECTED" : "DISCONNECTED (check backend/.env and MySQL)"));
         System.out.println("====================================================");
 
         server.start();
