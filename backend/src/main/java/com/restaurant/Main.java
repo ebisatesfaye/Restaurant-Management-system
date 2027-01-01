@@ -9,6 +9,7 @@ import com.restaurant.controller.ReservationController;
 import com.restaurant.controller.RestaurantController;
 import com.restaurant.controller.ReviewController;
 import com.restaurant.controller.StatisticsController;
+import com.restaurant.controller.SwaggerController;
 import com.restaurant.controller.UserController;
 import com.restaurant.dao.MenuCategoryDao;
 import com.restaurant.dao.MenuItemDao;
@@ -71,6 +72,7 @@ public class Main {
                 new RestaurantController(restaurantService, menuController, reviewController);
         ReservationController reservationController = new ReservationController(reservationService);
         StatisticsController statisticsController = new StatisticsController(statisticsService);
+        SwaggerController swaggerController = new SwaggerController();
 
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/api/auth", authController);
@@ -81,6 +83,10 @@ public class Main {
         server.createContext("/api/reservations", reservationController);
         server.createContext("/api/reviews", reviewController);
         server.createContext("/api/statistics", statisticsController);
+        server.createContext("/api/openapi.json", swaggerController);
+        server.createContext("/openapi.json", swaggerController);
+        server.createContext("/swagger", swaggerController);
+        server.createContext("/docs", swaggerController);
         server.createContext("/", new RootHealthController());
         server.setExecutor(Executors.newFixedThreadPool(16));
 
@@ -91,6 +97,8 @@ public class Main {
         System.out.println("====================================================");
         System.out.println(" Restaurant Management System REST API");
         System.out.println(" Listening on: http://localhost:" + port);
+        System.out.println(" Swagger UI:   http://localhost:" + port + "/swagger");
+        System.out.println(" OpenAPI Spec: http://localhost:" + port + "/api/openapi.json");
         System.out.println(" MySQL Status: " + (dbOk ? "CONNECTED" : "DISCONNECTED (check config/MySQL)"));
         System.out.println("====================================================");
 
@@ -131,7 +139,9 @@ public class Main {
                         "/api/reservations",
                         "/api/reviews",
                         "/api/restaurants/{id}/reviews",
-                        "/api/statistics"
+                        "/api/statistics",
+                        "/api/openapi.json",
+                        "/swagger"
                 ));
                 HttpUtil.sendJson(exchange, 200, info);
                 return;

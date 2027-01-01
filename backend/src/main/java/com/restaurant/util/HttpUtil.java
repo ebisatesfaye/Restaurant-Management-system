@@ -58,14 +58,25 @@ public final class HttpUtil {
         }
     }
 
-    public static void sendJson(HttpExchange exchange, int statusCode, Object data) throws IOException {
+    public static void sendBytes(HttpExchange exchange, int statusCode, String contentType, byte[] bytes)
+            throws IOException {
         addCorsHeaders(exchange);
-        byte[] bytes = JsonUtil.toJson(data).getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+        exchange.getResponseHeaders().set("Content-Type", contentType);
         exchange.sendResponseHeaders(statusCode, bytes.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(bytes);
         }
+    }
+
+    public static void sendRedirect(HttpExchange exchange, String location) throws IOException {
+        addCorsHeaders(exchange);
+        exchange.getResponseHeaders().set("Location", location);
+        exchange.sendResponseHeaders(302, -1);
+    }
+
+    public static void sendJson(HttpExchange exchange, int statusCode, Object data) throws IOException {
+        byte[] bytes = JsonUtil.toJson(data).getBytes(StandardCharsets.UTF_8);
+        sendBytes(exchange, statusCode, "application/json; charset=UTF-8", bytes);
     }
 
     public static void sendError(HttpExchange exchange, int statusCode, String message) throws IOException {

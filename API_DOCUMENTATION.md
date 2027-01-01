@@ -1,6 +1,8 @@
 # REST API Documentation — Restaurant Management System
 
 **Base URL:** `http://localhost:8080`  
+**Swagger UI:** `http://localhost:8080/swagger` (alias `/docs`)  
+**OpenAPI 3.0 Spec:** `http://localhost:8080/api/openapi.json`  
 **Content-Type:** `application/json; charset=UTF-8`  
 **CORS:** Enabled (`Access-Control-Allow-Origin: *`) so external student groups and the frontend can consume every service independently.
 

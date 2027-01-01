@@ -1,0 +1,1471 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Restaurant Management System REST API",
+    "version": "1.0.0",
+    "description": "Plain Java REST Web Services for managing restaurants, menus, table reservations, ratings/reviews, user accounts, and visitor statistics.\n\n**How other teams can test protected endpoints:**\n1. Call `POST /api/auth/login` (or `POST /api/auth/register`) and copy the returned `token`.\n2. Click **Authorize** at the top right and paste the token (Swagger UI automatically adds `Bearer `).\n\n**Local Dev Sample Accounts:**\n- Admin: `admin@restaurant.com` / `Admin@123`\n- Manager: `manager@restaurant.com` / `Manager@123`\n- Customer: `abebe@customer.com` / `Customer@123`"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Restaurant Management REST API Server"
+    }
+  ],
+  "tags": [
+    { "name": "Health", "description": "Service health check and endpoint discovery" },
+    { "name": "Auth & Profile", "description": "Registration, login, logout, and self-service profile management" },
+    { "name": "Users", "description": "Administrator user and role management (ADMIN only)" },
+    { "name": "Restaurants", "description": "Restaurant listings and details" },
+    { "name": "Menu Categories", "description": "Restaurant menu category CRUD" },
+    { "name": "Menu Items", "description": "Dish/beverage CRUD and live availability toggles" },
+    { "name": "Reservations", "description": "Table bookings and reservation status workflow" },
+    { "name": "Reviews", "description": "Customer ratings and written restaurant reviews" },
+    { "name": "Statistics", "description": "Aggregate system metrics (ADMIN / MANAGER only)" }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Check service health and available endpoints",
+        "description": "Also accessible at `/` and `/api`.",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Auth & Profile"],
+        "summary": "Register a new CUSTOMER account",
+        "description": "Public registration always creates a CUSTOMER account and returns a Bearer token. Rate-limited to 10 requests/minute per client.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Customer registered and logged in",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth & Profile"],
+        "summary": "Log in and receive a Bearer token",
+        "description": "Authenticates with email and password and issues a 24-hour Bearer token. Rate-limited to 20 requests/minute per client.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authentication succeeded",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Auth & Profile"],
+        "summary": "Revoke current Bearer token",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["Auth & Profile"],
+        "summary": "Get current authenticated user profile",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Current user profile",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Auth & Profile"],
+        "summary": "Update current user profile",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ProfileUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user profile",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Auth & Profile"],
+        "summary": "Delete own account",
+        "description": "Permanently deletes the authenticated user's account after verifying currentPassword. Cannot delete the last remaining ADMIN.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeleteAccountRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/auth/me/summary": {
+      "get": {
+        "tags": ["Auth & Profile"],
+        "summary": "Get current user's activity summary",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Reservation and review counts for the current user",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProfileSummary" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/auth/change-email": {
+      "post": {
+        "tags": ["Auth & Profile"],
+        "summary": "Change current user's email address",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ChangeEmailRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user profile",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "tags": ["Auth & Profile"],
+        "summary": "Change current user's password",
+        "description": "Verifies currentPassword, hashes newPassword, and revokes all other active sessions for this user while keeping the current token valid.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ChangePasswordRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "List all users (ADMIN only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam200" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of users without password fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/User" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Users"],
+        "summary": "Create a user with a specified role (ADMIN only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateUserRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/users/{id}": {
+      "put": {
+        "tags": ["Users"],
+        "summary": "Update a user's full name and role (ADMIN only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateUserRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Users"],
+        "summary": "Delete a user account (ADMIN only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/restaurants": {
+      "get": {
+        "tags": ["Restaurants"],
+        "summary": "List or search restaurants",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "Case-insensitive filter matching restaurant name, address, or description",
+            "schema": { "type": "string", "example": "abyssinia" }
+          },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam200" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of restaurants with averageRating and reviewCount",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Restaurant" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      },
+      "post": {
+        "tags": ["Restaurants"],
+        "summary": "Create a restaurant (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RestaurantRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created restaurant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Restaurant" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/restaurants/{id}": {
+      "get": {
+        "tags": ["Restaurants"],
+        "summary": "Get restaurant by ID",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "Restaurant details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Restaurant" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Restaurants"],
+        "summary": "Update a restaurant (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RestaurantRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated restaurant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Restaurant" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Restaurants"],
+        "summary": "Delete a restaurant (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/restaurants/{id}/menu": {
+      "get": {
+        "tags": ["Menu Categories", "Menu Items"],
+        "summary": "Get full restaurant menu grouped by category",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "Full grouped and flat menu for the restaurant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FullMenuResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/restaurants/{id}/categories": {
+      "get": {
+        "tags": ["Menu Categories"],
+        "summary": "List menu categories for a restaurant",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "Categories belonging to the restaurant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/MenuCategory" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/restaurants/{id}/reviews": {
+      "get": {
+        "tags": ["Reviews"],
+        "summary": "Get all reviews and rating summary for a restaurant",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "Rating summary and list of reviews",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestaurantReviewsResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/categories": {
+      "post": {
+        "tags": ["Menu Categories"],
+        "summary": "Create a menu category (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuCategoryRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created category",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuCategory" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/categories/{id}": {
+      "get": {
+        "tags": ["Menu Categories"],
+        "summary": "Get a single menu category",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "Menu category details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuCategory" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Menu Categories"],
+        "summary": "Update a menu category (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuCategoryRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated menu category",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuCategory" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Menu Categories"],
+        "summary": "Delete a menu category (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/categories/{id}/items": {
+      "get": {
+        "tags": ["Menu Items"],
+        "summary": "List menu items in a category",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "List of menu items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/MenuItem" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/menu-items": {
+      "post": {
+        "tags": ["Menu Items"],
+        "summary": "Create a menu item (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuItemRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created menu item",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItem" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/menu-items/{id}": {
+      "get": {
+        "tags": ["Menu Items"],
+        "summary": "Get a single menu item",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "Menu item details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItem" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Menu Items"],
+        "summary": "Update a menu item (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuItemRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated menu item",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItem" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Menu Items"],
+        "summary": "Delete a menu item (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/menu-items/{id}/availability": {
+      "patch": {
+        "tags": ["Menu Items"],
+        "summary": "Toggle menu item availability (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AvailabilityRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated menu item",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItem" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Menu Items"],
+        "summary": "Toggle menu item availability via PUT (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AvailabilityRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated menu item",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItem" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/reservations": {
+      "post": {
+        "tags": ["Reservations"],
+        "summary": "Create a table reservation",
+        "description": "Creates a PENDING reservation after validating non-past date/time, restaurant operating hours, guest count (1-50), and duplicate active slots.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReservationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created reservation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Reservation" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "get": {
+        "tags": ["Reservations"],
+        "summary": "List reservations",
+        "description": "CUSTOMER receives only their own reservations; ADMIN and MANAGER receive all reservations.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["PENDING", "CONFIRMED", "CANCELLED"] }
+          },
+          {
+            "name": "restaurantId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam200" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of reservations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Reservation" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/reservations/{id}": {
+      "get": {
+        "tags": ["Reservations"],
+        "summary": "Get a reservation by ID",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": {
+            "description": "Reservation details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Reservation" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Reservations"],
+        "summary": "Delete a reservation",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/reservations/{id}/status": {
+      "put": {
+        "tags": ["Reservations"],
+        "summary": "Update reservation status",
+        "description": "CUSTOMER can only set CANCELLED on their own future reservations. ADMIN/MANAGER can set CONFIRMED or CANCELLED.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReservationStatusRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated reservation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Reservation" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Reservations"],
+        "summary": "Update reservation status via PATCH",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReservationStatusRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated reservation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Reservation" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/reviews": {
+      "get": {
+        "tags": ["Reviews"],
+        "summary": "List recent reviews across all restaurants",
+        "parameters": [
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam100" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of recent reviews",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Review" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      },
+      "post": {
+        "tags": ["Reviews"],
+        "summary": "Submit a rating and review for a restaurant",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReviewRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Review created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Review" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/reviews/{id}": {
+      "put": {
+        "tags": ["Reviews"],
+        "summary": "Update own review",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReviewUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated review",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Review" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Reviews"],
+        "summary": "Delete a review (author or ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkMessage" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/statistics": {
+      "get": {
+        "tags": ["Statistics"],
+        "summary": "Get visitor and reservation statistics (ADMIN / MANAGER)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Aggregate system statistics",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Statistics" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Opaque Token",
+        "description": "Paste the Bearer token returned by POST /api/auth/login or POST /api/auth/register."
+      }
+    },
+    "parameters": {
+      "IdParam": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Positive integer resource ID",
+        "schema": { "type": "integer", "minimum": 1, "example": 1 }
+      },
+      "PageParam": {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "1-based page number (optional)",
+        "schema": { "type": "integer", "minimum": 1, "example": 1 }
+      },
+      "LimitParam200": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Items per page (default 50, max 200)",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 200, "example": 20 }
+      },
+      "LimitParam100": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Items per page (default 50, max 100)",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "example": 20 }
+      }
+    },
+    "responses": {
+      "OkMessage": {
+        "description": "Operation completed successfully",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MessageResponse" }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Invalid input or validation failure",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, invalid, or expired Bearer token, or wrong credentials",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Authenticated user lacks permission for this action",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource or endpoint not found",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Duplicate active reservation, duplicate review, or email already in use",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit exceeded",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "integer", "example": 400 },
+          "error": { "type": "string", "example": "Descriptive validation or authorization error message" }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "integer", "example": 200 },
+          "message": { "type": "string", "example": "Operation completed successfully" }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "service": { "type": "string", "example": "Restaurant Management System REST API" },
+          "status": { "type": "string", "example": "UP" },
+          "databaseConnected": { "type": "boolean", "example": true },
+          "endpoints": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 3 },
+          "fullName": { "type": "string", "example": "Abebe Bikila" },
+          "email": { "type": "string", "format": "email", "example": "abebe@customer.com" },
+          "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "CUSTOMER"], "example": "CUSTOMER" },
+          "phone": { "type": "string", "nullable": true, "example": "+251-91-123-4567" },
+          "address": { "type": "string", "nullable": true, "example": "Bole, Addis Ababa" },
+          "bio": { "type": "string", "nullable": true, "example": "Prefer traditional platters." },
+          "createdAt": { "type": "string", "format": "date-time", "example": "2026-12-29T09:30:00Z" }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["fullName", "email", "password"],
+        "properties": {
+          "fullName": { "type": "string", "maxLength": 120, "example": "Hana Tadesse" },
+          "email": { "type": "string", "format": "email", "maxLength": 160, "example": "hana@example.com" },
+          "password": { "type": "string", "minLength": 6, "maxLength": 128, "example": "Password123" }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "abebe@customer.com" },
+          "password": { "type": "string", "example": "Customer@123" }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string", "example": "Login successful" },
+          "token": { "type": "string", "example": "9LmQ...base64url..." },
+          "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "ProfileUpdateRequest": {
+        "type": "object",
+        "required": ["fullName"],
+        "properties": {
+          "fullName": { "type": "string", "maxLength": 120, "example": "Abebe B." },
+          "phone": { "type": "string", "maxLength": 40, "nullable": true, "example": "+251-91-123-4567" },
+          "address": { "type": "string", "maxLength": 255, "nullable": true, "example": "Bole, Addis Ababa" },
+          "bio": { "type": "string", "maxLength": 1000, "nullable": true, "example": "Prefer vegetarian platters." }
+        }
+      },
+      "ChangeEmailRequest": {
+        "type": "object",
+        "required": ["newEmail", "currentPassword"],
+        "properties": {
+          "newEmail": { "type": "string", "format": "email", "maxLength": 160, "example": "abebe.new@example.com" },
+          "currentPassword": { "type": "string", "example": "Customer@123" }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": ["currentPassword", "newPassword"],
+        "properties": {
+          "currentPassword": { "type": "string", "example": "Customer@123" },
+          "newPassword": { "type": "string", "minLength": 6, "maxLength": 128, "example": "NewPassword@123" }
+        }
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "required": ["currentPassword"],
+        "properties": {
+          "currentPassword": { "type": "string", "example": "Customer@123" }
+        }
+      },
+      "ProfileSummary": {
+        "type": "object",
+        "properties": {
+          "totalReservations": { "type": "integer", "example": 3 },
+          "pendingReservations": { "type": "integer", "example": 1 },
+          "confirmedReservations": { "type": "integer", "example": 2 },
+          "cancelledReservations": { "type": "integer", "example": 0 },
+          "totalReviews": { "type": "integer", "example": 2 },
+          "userId": { "type": "integer", "example": 3 },
+          "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "CUSTOMER"], "example": "CUSTOMER" },
+          "createdAt": { "type": "string", "format": "date-time", "example": "2026-12-29T09:30:00Z" }
+        }
+      },
+      "CreateUserRequest": {
+        "type": "object",
+        "required": ["fullName", "email", "password", "role"],
+        "properties": {
+          "fullName": { "type": "string", "maxLength": 120, "example": "Selam Tesfaye" },
+          "email": { "type": "string", "format": "email", "maxLength": 160, "example": "selam.manager@restaurant.com" },
+          "password": { "type": "string", "minLength": 6, "maxLength": 128, "example": "Manager@123" },
+          "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "CUSTOMER"], "example": "MANAGER" }
+        }
+      },
+      "UpdateUserRequest": {
+        "type": "object",
+        "required": ["fullName", "role"],
+        "properties": {
+          "fullName": { "type": "string", "maxLength": 120, "example": "Selam Tesfaye" },
+          "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "CUSTOMER"], "example": "MANAGER" }
+        }
+      },
+      "Restaurant": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "Abyssinia Heritage Kitchen" },
+          "description": { "type": "string", "example": "Authentic Ethiopian platters and freshly roasted coffee." },
+          "address": { "type": "string", "example": "Bole Medhanialem Road 42, Addis Ababa" },
+          "phone": { "type": "string", "example": "+251-11-662-4100" },
+          "openingTime": { "type": "string", "example": "08:00" },
+          "closingTime": { "type": "string", "example": "22:30" },
+          "createdAt": { "type": "string", "format": "date-time", "example": "2026-12-29T09:30:00Z" },
+          "averageRating": { "type": "number", "format": "double", "example": 4.5 },
+          "reviewCount": { "type": "integer", "example": 2 }
+        }
+      },
+      "RestaurantRequest": {
+        "type": "object",
+        "required": ["name", "address", "phone", "openingTime", "closingTime"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 150, "example": "Lake Tana Bistro" },
+          "description": { "type": "string", "maxLength": 2000, "example": "Fresh grilled fish and lakeside dining." },
+          "address": { "type": "string", "maxLength": 255, "example": "Bahir Dar Waterfront 10" },
+          "phone": { "type": "string", "maxLength": 40, "example": "+251-58-220-1122" },
+          "openingTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$", "example": "09:00" },
+          "closingTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$", "example": "22:00" }
+        }
+      },
+      "MenuCategory": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "restaurantId": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "Traditional Platters" },
+          "description": { "type": "string", "example": "Signature communal injera platters prepared daily" },
+          "restaurantName": { "type": "string", "example": "Abyssinia Heritage Kitchen" }
+        }
+      },
+      "MenuCategoryRequest": {
+        "type": "object",
+        "required": ["restaurantId", "name"],
+        "properties": {
+          "restaurantId": { "type": "integer", "minimum": 1, "example": 1 },
+          "name": { "type": "string", "maxLength": 100, "example": "Appetizers" },
+          "description": { "type": "string", "maxLength": 1000, "example": "Light starters and soups" }
+        }
+      },
+      "MenuItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "categoryId": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "Beyaynetu Special" },
+          "description": { "type": "string", "example": "Colorful vegan platter with lentils and collard greens." },
+          "price": { "type": "number", "example": 14.50 },
+          "availability": { "type": "boolean", "example": true },
+          "categoryName": { "type": "string", "example": "Traditional Platters" },
+          "restaurantId": { "type": "integer", "example": 1 }
+        }
+      },
+      "MenuItemRequest": {
+        "type": "object",
+        "required": ["categoryId", "name", "price"],
+        "properties": {
+          "categoryId": { "type": "integer", "minimum": 1, "example": 1 },
+          "name": { "type": "string", "maxLength": 120, "example": "Kitfo Platter" },
+          "description": { "type": "string", "maxLength": 1000, "example": "Seasoned minced beef with ayib cheese." },
+          "price": { "type": "number", "minimum": 0.01, "maximum": 999999.99, "example": 19.50 },
+          "availability": { "type": "boolean", "default": true, "example": true }
+        }
+      },
+      "AvailabilityRequest": {
+        "type": "object",
+        "required": ["availability"],
+        "properties": {
+          "availability": { "type": "boolean", "example": false }
+        }
+      },
+      "MenuCategoryWithItems": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "restaurantId": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "Traditional Platters" },
+          "description": { "type": "string", "example": "Signature communal injera platters prepared daily" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MenuItem" }
+          }
+        }
+      },
+      "FullMenuResponse": {
+        "type": "object",
+        "properties": {
+          "restaurantId": { "type": "integer", "example": 1 },
+          "restaurantName": { "type": "string", "example": "Abyssinia Heritage Kitchen" },
+          "categories": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MenuCategoryWithItems" }
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MenuItem" }
+          }
+        }
+      },
+      "Reservation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 6 },
+          "userId": { "type": "integer", "example": 3 },
+          "restaurantId": { "type": "integer", "example": 1 },
+          "reservationDate": { "type": "string", "format": "date", "example": "2027-02-14" },
+          "reservationTime": { "type": "string", "example": "19:30" },
+          "numberOfGuests": { "type": "integer", "example": 4 },
+          "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "CANCELLED"], "example": "PENDING" },
+          "createdAt": { "type": "string", "format": "date-time", "example": "2026-12-29T10:15:00Z" },
+          "customerName": { "type": "string", "example": "Abebe Bikila" },
+          "customerEmail": { "type": "string", "example": "abebe@customer.com" },
+          "restaurantName": { "type": "string", "example": "Abyssinia Heritage Kitchen" }
+        }
+      },
+      "ReservationRequest": {
+        "type": "object",
+        "required": ["restaurantId", "reservationDate", "reservationTime", "numberOfGuests"],
+        "properties": {
+          "restaurantId": { "type": "integer", "minimum": 1, "example": 1 },
+          "reservationDate": { "type": "string", "format": "date", "example": "2027-02-14" },
+          "reservationTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$", "example": "19:30" },
+          "numberOfGuests": { "type": "integer", "minimum": 1, "maximum": 50, "example": 4 }
+        }
+      },
+      "ReservationStatusRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "CANCELLED"], "example": "CONFIRMED" }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 6 },
+          "userId": { "type": "integer", "example": 3 },
+          "restaurantId": { "type": "integer", "example": 1 },
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5, "example": 5 },
+          "comment": { "type": "string", "example": "Fantastic service and authentic Ethiopian dishes!" },
+          "createdAt": { "type": "string", "format": "date-time", "example": "2026-12-29T10:20:00Z" },
+          "userName": { "type": "string", "example": "Abebe Bikila" },
+          "restaurantName": { "type": "string", "example": "Abyssinia Heritage Kitchen" }
+        }
+      },
+      "ReviewRequest": {
+        "type": "object",
+        "required": ["restaurantId", "rating", "comment"],
+        "properties": {
+          "restaurantId": { "type": "integer", "minimum": 1, "example": 1 },
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5, "example": 5 },
+          "comment": { "type": "string", "maxLength": 2000, "example": "Fantastic service and authentic Ethiopian dishes!" }
+        }
+      },
+      "ReviewUpdateRequest": {
+        "type": "object",
+        "required": ["rating", "comment"],
+        "properties": {
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5, "example": 4 },
+          "comment": { "type": "string", "maxLength": 2000, "example": "Updated review comment." }
+        }
+      },
+      "RestaurantReviewsResponse": {
+        "type": "object",
+        "properties": {
+          "restaurantId": { "type": "integer", "example": 1 },
+          "restaurantName": { "type": "string", "example": "Abyssinia Heritage Kitchen" },
+          "averageRating": { "type": "number", "format": "double", "example": 4.5 },
+          "reviewCount": { "type": "integer", "example": 2 },
+          "reviews": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Review" }
+          }
+        }
+      },
+      "Statistics": {
+        "type": "object",
+        "properties": {
+          "totalUsers": { "type": "integer", "example": 4 },
+          "totalRestaurants": { "type": "integer", "example": 3 },
+          "totalReservations": { "type": "integer", "example": 5 },
+          "pendingReservations": { "type": "integer", "example": 2 },
+          "confirmedReservations": { "type": "integer", "example": 2 },
+          "cancelledReservations": { "type": "integer", "example": 1 },
+          "totalReviews": { "type": "integer", "example": 5 }
+        }
+      }
+    }
+  }
+}

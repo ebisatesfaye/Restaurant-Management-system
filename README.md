@@ -122,6 +122,11 @@ The REST API starts on `http://localhost:8080`. Verify health:
 curl http://localhost:8080/api/health
 ```
 
+Browse interactive API docs with **Swagger UI** (also accessible at `/docs`) or import the **OpenAPI 3.0** specification into Postman/Insomnia:
+
+- Swagger UI: `http://localhost:8080/swagger`
+- OpenAPI Spec: `http://localhost:8080/api/openapi.json`
+
 Run unit tests:
 
 ```bash
