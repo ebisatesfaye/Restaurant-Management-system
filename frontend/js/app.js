@@ -164,10 +164,41 @@ function renderHeader(activePage) {
 function renderFooter() {
     const footer = document.getElementById("app-footer");
     if (!footer) return;
-    footer.innerHTML = `<p>2026 Restaurant Management System</p>`;
+    footer.innerHTML = `<p>2026 Restaurant Management System &bull; <a href="images/CREDITS.txt">Photo credits</a></p>`;
 }
 
 /* ---------------- 1. Landing Page (index.html) ---------------- */
+
+// The API has no image field, so pick a photo from the restaurant's name and description.
+// The first match wins, so more specific cuisines come first.
+const RESTAURANT_PHOTOS = [
+    { file: "ethiopian", words: /\b(ethiopian|habesha|abyssinia|injera|doro|tibs|kitfo|shiro)\b/i },
+    { file: "fish", words: /\b(fish|seafood|salmon|tilapia|sushi)\b/i },
+    { file: "pasta", words: /\b(pasta|italian|spaghetti|lasagna)\b/i },
+    { file: "pizza", words: /\b(pizza|pizzeria|flatbreads?)\b/i },
+    { file: "grill", words: /\b(grill|grilled|steaks?|bbq|barbecue|burgers?|meat|ribs)\b/i },
+    { file: "salad", words: /\b(salads?|vegan|vegetarian|healthy)\b/i },
+    { file: "coffee", words: /\b(coffee|cafe|café|bakery|breakfast)(?!\w)/i }
+];
+
+function restaurantPhoto(restaurant) {
+    const text = `${restaurant.name || ""} ${restaurant.description || ""}`;
+    const match = RESTAURANT_PHOTOS.find(photo => photo.words.test(text));
+    return `images/food/${match ? match.file : "dining"}.jpg`;
+}
+
+function ratingSummaryHtml(restaurant) {
+    const count = Number(restaurant.reviewCount) || 0;
+    if (!count) return "No reviews yet";
+    const average = Number(restaurant.averageRating || 0).toFixed(1);
+    return `<span class="rating-stars" aria-hidden="true">★</span> <strong>${average}</strong> (${count} ${count === 1 ? "review" : "reviews"})`;
+}
+
+function formatReviewDate(isoStr) {
+    const d = new Date(isoStr);
+    if (!isoStr || Number.isNaN(d.getTime())) return "-";
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
 
 function initHomePage() {
     const listEl = document.getElementById("home-restaurants-list");
@@ -187,24 +218,23 @@ function initHomePage() {
             }
 
             listEl.innerHTML = restaurants.map(r => `
-                <article class="restaurant-card">
-                    <div>
+                <article class="place-card">
+                    <div class="place-photo">
+                        <img src="${restaurantPhoto(r)}" alt="" width="800" height="533" loading="lazy">
+                    </div>
+                    <div class="place-body">
                         <h3>${escapeHtml(r.name)}</h3>
-                        <p class="page-subtitle">${escapeHtml(r.description || "Fresh seasonal dining.")}</p>
-                    </div>
-                    <div class="restaurant-meta">
-                        <div><strong>Address:</strong> ${escapeHtml(r.address)}</div>
-                        <div><strong>Phone:</strong> ${escapeHtml(r.phone)}</div>
-                        <div><strong>Hours:</strong> ${escapeHtml(r.openingTime)} - ${escapeHtml(r.closingTime)}</div>
-                        <div>
-                            <span class="rating-stars">${renderStars(r.averageRating)}</span>
-                            <span>${Number(r.averageRating || 0).toFixed(1)} / 5 (${r.reviewCount || 0} reviews)</span>
+                        <a class="place-rating" href="reviews.html?restaurantId=${r.id}">${ratingSummaryHtml(r)}</a>
+                        <p class="place-description">${escapeHtml(r.description || "Fresh seasonal dining.")}</p>
+                        <dl class="place-details">
+                            <div><dt>Address</dt><dd>${escapeHtml(r.address)}</dd></div>
+                            <div><dt>Hours</dt><dd>${escapeHtml(r.openingTime)} – ${escapeHtml(r.closingTime)}</dd></div>
+                            <div><dt>Phone</dt><dd>${escapeHtml(r.phone)}</dd></div>
+                        </dl>
+                        <div class="place-actions">
+                            <a class="btn btn-primary" href="reservations.html?restaurantId=${r.id}">Reserve Table</a>
+                            <a class="btn btn-secondary" href="menu.html?restaurantId=${r.id}">View Menu</a>
                         </div>
-                    </div>
-                    <div class="card-actions">
-                        <a class="btn btn-secondary btn-sm" href="menu.html?restaurantId=${r.id}">View Menu</a>
-                        <a class="btn btn-primary btn-sm" href="reservations.html?restaurantId=${r.id}">Reserve Table</a>
-                        <a class="btn btn-secondary btn-sm" href="reviews.html?restaurantId=${r.id}">Reviews</a>
                     </div>
                 </article>
             `).join("");
@@ -222,17 +252,15 @@ function initHomePage() {
                 reviewsEl.innerHTML = `<div class="empty-state">No customer reviews yet.</div>`;
                 return;
             }
-            reviewsEl.innerHTML = reviews.slice(0, 6).map(rv => `
-                <div class="restaurant-card">
-                    <div>
-                        <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;">
-                            <strong>${escapeHtml(rv.restaurantName)}</strong>
-                            <span class="rating-stars">${renderStars(rv.rating)} (${rv.rating}/5)</span>
-                        </div>
-                        <p style="margin-top:0.45rem;">"${escapeHtml(rv.comment)}"</p>
-                    </div>
-                    <div class="helper-text">By ${escapeHtml(rv.userName)} &bull; ${formatDateTime(rv.createdAt)}</div>
-                </div>
+            reviewsEl.innerHTML = reviews.slice(0, 3).map(rv => `
+                <figure class="guest-review">
+                    <div class="rating-stars" role="img" aria-label="${Number(rv.rating) || 0} out of 5 stars">${renderStars(rv.rating)}</div>
+                    <blockquote>“${escapeHtml(rv.comment)}”</blockquote>
+                    <figcaption>
+                        <strong>${escapeHtml(rv.userName)}</strong>
+                        <span><a href="reviews.html?restaurantId=${rv.restaurantId}">${escapeHtml(rv.restaurantName)}</a>, ${formatReviewDate(rv.createdAt)}</span>
+                    </figcaption>
+                </figure>
             `).join("");
         } catch (err) {
             reviewsEl.innerHTML = `<div class="empty-state">Could not load recent reviews.</div>`;

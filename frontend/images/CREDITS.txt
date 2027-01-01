@@ -1,0 +1,9 @@
+Photo credits
+
+food/ethiopian.jpg
+  "Ethiopian food" by Richard from Kansas City, United States
+  https://commons.wikimedia.org/w/index.php?curid=2336325
+  Licensed under CC BY 2.0: https://creativecommons.org/licenses/by/2.0/
+  Changes: cropped and resized.
+
+All other photos: Unsplash (https://unsplash.com/license)

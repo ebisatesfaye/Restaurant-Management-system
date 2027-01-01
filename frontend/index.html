@@ -9,36 +9,33 @@
 <body data-page="index">
     <header id="app-header" class="site-header"></header>
 
-    <main class="main-content">
-        <section class="hero">
-            <h1>Discover &amp; Reserve Local Dining Experiences</h1>
-            <p>
-                Welcome to the Restaurant Management System. Browse partner restaurants,
-                explore live menus and dish availability, book tables, and read verified guest reviews —
-                all powered by our standalone Java REST Web Services.
-            </p>
+    <section class="hero">
+        <div class="hero-inner">
+            <h1>Good food, good company, your table is waiting</h1>
+            <p>Find a restaurant you'll love, look through the menu, and book your table in a few clicks.</p>
             <div class="hero-actions">
-                <a href="restaurants.html" class="btn btn-primary">Explore Restaurants</a>
-                <a href="reservations.html" class="btn btn-outline-light">Book a Table</a>
-                <a href="register.html" class="btn btn-outline-light">Create Customer Account</a>
+                <a href="reservations.html" class="btn btn-primary">Book a Table</a>
+                <a href="restaurants.html" class="btn btn-outline-light">Explore Restaurants</a>
             </div>
-        </section>
+        </div>
+    </section>
 
+    <main class="main-content">
         <div id="home-status" class="alert hidden"></div>
 
-        <section class="card">
-            <div class="card-header">
+        <section class="home-section">
+            <div class="home-section-header">
                 <h2>Available Restaurants</h2>
-                <form id="home-search-form" class="toolbar-group">
+                <form id="home-search-form" class="home-search">
                     <input type="text" id="home-search-input" placeholder="Search by name, city, or cuisine..." aria-label="Search restaurants">
-                    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                    <button type="submit" class="btn btn-primary">Search</button>
                 </form>
             </div>
             <div id="home-restaurants-list" class="grid-3"></div>
         </section>
 
-        <section class="card">
-            <div class="card-header">
+        <section class="home-section">
+            <div class="home-section-header">
                 <h2>Recent Guest Reviews</h2>
                 <a href="reviews.html" class="btn btn-secondary btn-sm">View All Reviews</a>
             </div>
