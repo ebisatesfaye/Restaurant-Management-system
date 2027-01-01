@@ -2,7 +2,9 @@
  * REST API client using native fetch() for the Java HttpServer backend.
  */
 const ApiClient = (() => {
-    const DEFAULT_BASE_URL = "http://localhost:8080/api";
+    // use this for online deployment.
+    const DEFAULT_BASE_URL = "https://restaurant-management-system-ybil.onrender.com/api";
+    // const DEFAULT_BASE_URL = "http://localhost:8080/api";
     const TOKEN_KEY = "rms_token";
     const USER_KEY = "rms_user";
     const BASE_KEY = "rms_api_base";
